@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -63,25 +64,33 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
+  /* Netflix Arena Theme — always dark */
+  --background: oklch(0.08 0 0);             /* #0a0a0a near-black */
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.13 0 0);                   /* #141414 Netflix base */
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.13 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.58 0.235 27);           /* Netflix red #E50914 */
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.18 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.18 0 0);
+  --muted-foreground: oklch(0.68 0 0);
+  --accent: oklch(0.22 0.02 27);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.58 0.235 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.58 0.235 27);
+  --netflix-red: #e50914;
+  --netflix-red-dark: #b00710;
+  --critic: oklch(0.65 0.22 28);             /* red-orange */
+  --strategist: oklch(0.7 0.18 230);         /* cool blue */
+  --judge: oklch(0.78 0.17 85);              /* gold */
+  --font-display: "Bebas Neue", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -140,5 +149,61 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.02em;
+  }
+}
+
+@utility text-netflix {
+  color: var(--netflix-red);
+}
+@utility bg-netflix {
+  background-color: var(--netflix-red);
+  color: white;
+}
+@utility bg-netflix-hover {
+  &:hover { background-color: var(--netflix-red-dark); }
+}
+@utility ring-netflix {
+  --tw-ring-color: var(--netflix-red);
+}
+
+/* Cinematic hero gradient */
+@utility hero-vignette {
+  background:
+    radial-gradient(ellipse at top, rgba(229,9,20,0.25), transparent 55%),
+    linear-gradient(180deg, #0a0a0a 0%, #141414 60%, #0a0a0a 100%);
+}
+
+/* Glow for agent cards */
+@utility glow-critic {
+  box-shadow: 0 0 0 1px rgba(229,9,20,0.35), 0 25px 60px -20px rgba(229,9,20,0.35);
+}
+@utility glow-strategist {
+  box-shadow: 0 0 0 1px rgba(80,160,255,0.35), 0 25px 60px -20px rgba(80,160,255,0.3);
+}
+@utility glow-judge {
+  box-shadow: 0 0 0 1px rgba(255,200,80,0.4), 0 25px 60px -20px rgba(255,180,60,0.35);
+}
+
+@keyframes pulse-red {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@utility animate-pulse-red {
+  animation: pulse-red 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+@utility shimmer-bar {
+  background: linear-gradient(90deg, transparent, rgba(229,9,20,0.25), transparent);
+  background-size: 400px 100%;
+  animation: shimmer 1.6s linear infinite;
 }
