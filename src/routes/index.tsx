@@ -197,6 +197,7 @@ function Arena() {
           },
         });
         setJudgeText(j.text);
+        setJudgeOriginal(j.text);
         setJudgeStatus("ok");
       } catch (e) {
         setJudgeError(errMsg(e));
