@@ -17,14 +17,7 @@ import {
   Eye,
   X,
 } from "lucide-react";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerDescription,
-} from "@/components/ui/drawer";
-import { Button } from "@/components/ui/button";
+
 import {
   groundQuery,
   runAgent,
