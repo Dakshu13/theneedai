@@ -101,6 +101,9 @@ function Arena() {
     "idle",
   );
   const [judgeError, setJudgeError] = useState<string | null>(null);
+  const [judgeOriginal, setJudgeOriginal] = useState("");
+  const [judgeTranslatedTo, setJudgeTranslatedTo] = useState<string | null>(null);
+  const [judgeTranslating, setJudgeTranslating] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const arenaRef = useRef<HTMLDivElement>(null);
@@ -116,6 +119,9 @@ function Arena() {
       setJudgeText("");
       setJudgeStatus("idle");
       setJudgeError(null);
+      setJudgeOriginal("");
+      setJudgeTranslatedTo(null);
+      setJudgeTranslating(false);
       setDrawerOpen(false);
 
       requestAnimationFrame(() => {
