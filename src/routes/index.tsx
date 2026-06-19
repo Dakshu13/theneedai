@@ -61,6 +61,29 @@ type AgentState = {
   original?: string;
 };
 
+type JudgeState = {
+  status: "idle" | "running" | "ok" | "error";
+  text: string;
+  original: string;
+  error?: string;
+  translatedTo?: string | null;
+  translating?: boolean;
+};
+
+type Turn = {
+  id: string;
+  prompt: string;
+  phase: "grounding" | "agents" | "judge" | "done";
+  telemetry: {
+    text: string;
+    sources: { title: string; url: string }[];
+    sourceCount: number;
+  } | null;
+  critic: AgentState;
+  strategist: AgentState;
+  judge: JudgeState;
+};
+
 const LANGS = [
   { label: "Tamil", flag: "🇮🇳", key: "Tamil" as const },
   { label: "Gaeilge", flag: "🇮🇪", key: "Irish Gaeilge" as const },
