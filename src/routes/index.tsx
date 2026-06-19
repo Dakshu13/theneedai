@@ -14,8 +14,6 @@ import {
   Radar,
   Sparkles,
   Play,
-  Eye,
-  X,
 } from "lucide-react";
 
 import {
