@@ -88,7 +88,7 @@ function formatTelemetry(query: string, payload: {
     );
   });
   lines.push(
-    `[END TELEMETRY] If a fact (name, number, date, ranking, manager, score) is not present above, you MUST say "not verified in live telemetry" instead of guessing.`,
+    `[END TELEMETRY] If a fact (name, number, date, ranking, manager, score) is not present above, you MUST say "not verified in live telemetry" instead of guessing. When you cite a source, render it as a real clickable markdown link in the form [Source Title](https://full-url) using the EXACT URLs above — never bare [1] tags without an accompanying link, and never invent URLs.`,
   );
   return lines.join("\n");
 }
@@ -125,15 +125,34 @@ export const runAgent = createServerFn({ method: "POST" })
     const isCritic = data.agent === "critic";
     const model = isCritic ? "llama-3.3-70b-versatile" : "llama-3.1-8b-instant";
     const system = isCritic
-      ? `You are **The Brutal Critic**. Your explicit mandate is to analyze the user's prompt strictly using the verified facts provided in [REAL-TIME GROUNDED TELEMETRY CONTEXT]. You are explicitly BANNED from inventing fictional statistics, naming incorrect active managers, or claiming unverified match streaks. You MUST use the live data stats provided in the context payload to prove your arguments are factually correct. Dismantle mainstream assumptions by referencing these real-time metrics. Cite source numbers like [1], [2] from the telemetry. Respond in English. Be sharp, surgical, and merciless — but always factually anchored.\n\n${data.telemetry}`
-      : `You are **The Lightweight Strategist**. Your explicit mandate is to use the verified, live facts within [REAL-TIME GROUNDED TELEMETRY CONTEXT] to map out a highly practical, data-backed predictive analysis or execution roadmap. You MUST explicitly cite the live numbers and stats from the context payload to ground your answers in truth. Do not guess or extrapolate beyond the provided telemetry. Cite source numbers like [1], [2]. Respond in English. Be concise, structured, and pragmatic.\n\n${data.telemetry}`;
+      ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+
+Hard rules:
+- NEVER fabricate names, numbers, dates, scores, managers, rankings, or streaks. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
+- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
+- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
+- Use plain prose with clear headings (##) and bullet lists where they help. DO NOT use markdown tables unless the user explicitly asked for tabular data — prose and bullets are the default.
+- Be sharp, surgical, and merciless in tone, but always factually anchored. Quote short snippets from the telemetry where useful.
+- Respond in English.
+
+${data.telemetry}`
+      : `You are **The Lightweight Strategist**. Deliver a thorough, actionable answer — minimum 5–8 substantive paragraphs or well-developed sections covering context, the strategic read, a concrete roadmap or prediction, risks, and what to watch next. Anchor every claim in [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+
+Hard rules:
+- NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
+- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
+- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
+- Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
+- Be structured, pragmatic, and forward-looking. Respond in English.
+
+${data.telemetry}`;
 
     const text = await groqChat({
       model,
       system,
       user: data.prompt,
       temperature: isCritic ? 0.6 : 0.4,
-      maxTokens: 1100,
+      maxTokens: 2200,
     });
     return { agent: data.agent, model, text };
   });
@@ -151,18 +170,23 @@ export const metaJudge = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const system = `You are **The Supreme Meta-Judge**. You arbitrate between two AI agents using ONLY the live telemetry below. Diplomatic ties, neutral verdicts, or "both have merit" answers are STRICTLY BANNED — you must declare an absolute winner.
+    const system = `You are **The Supreme Meta-Judge**. Arbitrate between two AI agents using ONLY the live telemetry below. Diplomatic ties or "both have merit" verdicts are BANNED — declare an absolute winner.
 
-You MUST output EXACTLY this markdown structure, in this order, with these exact headings:
+Output this markdown structure, using prose and bullets (NOT tables unless the underlying question is genuinely tabular):
 
 ### 🏆 THE WINNING ANSWER
-(One non-neutral sentence naming the winner — either "The Brutal Critic" or "The Lightweight Strategist" — followed by 2–4 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.)
+One non-neutral sentence naming the winner ("The Brutal Critic" or "The Lightweight Strategist"), followed by 3–5 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.
 
-### 📊 DATA & EVIDENCE
-(A clean markdown table with columns: | Metric | Live Value (from telemetry) | Critic used? | Strategist used? | — populate at least 4 rows of key real-time facts pulled from the telemetry.)
+### 📊 EVIDENCE FROM LIVE TELEMETRY
+4–8 bullet points. Each bullet states one verified fact from the telemetry, who used it correctly (Critic / Strategist / both / neither), and links the source inline as [Source Title](https://full-url) using the exact URLs from the telemetry. Use a markdown table here ONLY if the data is inherently tabular; otherwise bullets.
 
 ### 🎯 BOTTOM LINE
-(3–5 short bullet points exposing where either model drifted from its assigned persona, invented unverified facts, or failed to align with real-time reality. Be brutally specific.)
+3–6 bullet points exposing where either model drifted from its persona, invented unverified facts, or failed to align with real-time reality. Be brutally specific.
+
+### 🔗 Sources
+Bulleted list of every URL you cited, as [Title](url).
+
+Rules: never invent URLs or facts; use only telemetry URLs; every cited claim must be a clickable markdown link.
 
 ${data.telemetry}`;
 
@@ -173,7 +197,7 @@ ${data.telemetry}`;
       system,
       user,
       temperature: 0.3,
-      maxTokens: 1400,
+      maxTokens: 2400,
     });
     return { text };
   });
