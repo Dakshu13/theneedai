@@ -352,11 +352,51 @@ function Arena() {
               </div>
             )}
             {judgeStatus === "ok" && (
-              <article className="prose prose-invert max-w-none prose-headings:font-display prose-headings:tracking-wider prose-h3:text-[var(--judge)] prose-table:text-sm prose-th:bg-white/5">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {judgeText}
-                </ReactMarkdown>
-              </article>
+              <>
+                {judgeTranslating && (
+                  <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating verdict…
+                  </div>
+                )}
+                {judgeTranslatedTo && !judgeTranslating && (
+                  <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--netflix-red)]">
+                    Showing verdict in: {judgeTranslatedTo}
+                  </p>
+                )}
+                <article className="prose prose-invert max-w-none prose-headings:font-display prose-headings:tracking-wider prose-h3:text-[var(--judge)] prose-table:text-sm prose-th:bg-white/5">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {judgeText}
+                  </ReactMarkdown>
+                </article>
+                <div className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-4">
+                  <span className="mr-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                    Translate verdict:
+                  </span>
+                  {LANGS.map((l) => (
+                    <button
+                      key={l.key}
+                      disabled={judgeTranslating}
+                      onClick={() => handleJudgeTranslate(l)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                        judgeTranslatedTo === l.label
+                          ? "border-[var(--netflix-red)] bg-[var(--netflix-red)]/15 text-white"
+                          : "border-white/10 bg-white/[0.03] text-muted-foreground hover:border-white/30 hover:text-white"
+                      } disabled:opacity-50`}
+                    >
+                      <span className="mr-1">{l.flag}</span>
+                      {l.label}
+                    </button>
+                  ))}
+                  <button
+                    disabled={judgeTranslating || !judgeTranslatedTo}
+                    onClick={() => handleJudgeTranslate(null)}
+                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-white/30 hover:text-white disabled:opacity-40"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Original
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </DrawerContent>
