@@ -107,108 +107,88 @@ function Arena() {
 
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [phase, setPhase] = useState<"idle" | "grounding" | "agents" | "judge" | "done">(
-    "idle",
-  );
-  const [telemetry, setTelemetry] = useState<{
-    text: string;
-    sources: { title: string; url: string }[];
-    sourceCount: number;
-  } | null>(null);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const composerRef = useRef<HTMLInputElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
 
-  const [critic, setCritic] = useState<AgentState>({ status: "idle", text: "" });
-  const [strategist, setStrategist] = useState<AgentState>({ status: "idle", text: "" });
-
-  const [judgeText, setJudgeText] = useState("");
-  const [judgeStatus, setJudgeStatus] = useState<"idle" | "running" | "ok" | "error">(
-    "idle",
-  );
-  const [judgeError, setJudgeError] = useState<string | null>(null);
-  const [judgeOriginal, setJudgeOriginal] = useState("");
-  const [judgeTranslatedTo, setJudgeTranslatedTo] = useState<string | null>(null);
-  const [judgeTranslating, setJudgeTranslating] = useState(false);
-
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const arenaRef = useRef<HTMLDivElement>(null);
+  const updateTurn = useCallback((id: string, patch: Partial<Turn>) => {
+    setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  }, []);
 
   const run = useCallback(
     async (q: string) => {
       if (!q.trim() || busy) return;
       setBusy(true);
-      setPhase("grounding");
-      setTelemetry(null);
-      setCritic({ status: "running", text: "" });
-      setStrategist({ status: "running", text: "" });
-      setJudgeText("");
-      setJudgeStatus("idle");
-      setJudgeError(null);
-      setJudgeOriginal("");
-      setJudgeTranslatedTo(null);
-      setJudgeTranslating(false);
-      setDrawerOpen(false);
+      setPrompt("");
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const newTurn: Turn = {
+        id,
+        prompt: q,
+        phase: "grounding",
+        telemetry: null,
+        critic: { status: "running", text: "" },
+        strategist: { status: "running", text: "" },
+        judge: { status: "idle", text: "", original: "" },
+      };
+      setTurns((prev) => [...prev, newTurn]);
 
       requestAnimationFrame(() => {
-        arenaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
       });
 
       let tele: Awaited<ReturnType<typeof ground>>;
       try {
         tele = await ground({ data: { prompt: q } });
-        setTelemetry({
-          text: tele.telemetry,
-          sources: tele.sources,
-          sourceCount: tele.sourceCount,
+        updateTurn(id, {
+          telemetry: {
+            text: tele.telemetry,
+            sources: tele.sources,
+            sourceCount: tele.sourceCount,
+          },
+          phase: "agents",
         });
       } catch (e) {
         const msg = e instanceof Error ? e.message : "Grounding failed";
-        setCritic({ status: "error", text: "", error: msg });
-        setStrategist({ status: "error", text: "", error: msg });
+        updateTurn(id, {
+          critic: { status: "error", text: "", error: msg },
+          strategist: { status: "error", text: "", error: msg },
+          phase: "done",
+        });
         setBusy(false);
-        setPhase("idle");
+        composerRef.current?.focus();
         return;
       }
-
-      setPhase("agents");
 
       const [criticRes, stratRes] = await Promise.allSettled([
         agent({ data: { agent: "critic", prompt: q, telemetry: tele.telemetry } }),
         agent({ data: { agent: "strategist", prompt: q, telemetry: tele.telemetry } }),
       ]);
 
-      const criticText =
-        criticRes.status === "fulfilled" ? criticRes.value.text : null;
-      const stratText =
-        stratRes.status === "fulfilled" ? stratRes.value.text : null;
+      const criticText = criticRes.status === "fulfilled" ? criticRes.value.text : null;
+      const stratText = stratRes.status === "fulfilled" ? stratRes.value.text : null;
 
-      setCritic(
-        criticRes.status === "fulfilled"
-          ? { status: "ok", text: criticRes.value.text, original: criticRes.value.text }
-          : {
-              status: "error",
-              text: "",
-              error: errMsg(criticRes.reason),
-            },
-      );
-      setStrategist(
-        stratRes.status === "fulfilled"
-          ? { status: "ok", text: stratRes.value.text, original: stratRes.value.text }
-          : {
-              status: "error",
-              text: "",
-              error: errMsg(stratRes.reason),
-            },
-      );
+      updateTurn(id, {
+        critic:
+          criticRes.status === "fulfilled"
+            ? { status: "ok", text: criticRes.value.text, original: criticRes.value.text }
+            : { status: "error", text: "", error: errMsg(criticRes.reason) },
+        strategist:
+          stratRes.status === "fulfilled"
+            ? { status: "ok", text: stratRes.value.text, original: stratRes.value.text }
+            : { status: "error", text: "", error: errMsg(stratRes.reason) },
+      });
 
-      // Meta-judge — fire if at least one agent succeeded
       if (!criticText && !stratText) {
+        updateTurn(id, { phase: "done" });
         setBusy(false);
-        setPhase("done");
+        composerRef.current?.focus();
         return;
       }
 
-      setPhase("judge");
-      setJudgeStatus("running");
-      setDrawerOpen(true); // open the drawer the moment judge starts
+      updateTurn(id, {
+        phase: "judge",
+        judge: { status: "running", text: "", original: "" },
+      });
 
       try {
         const j = await judge({
@@ -219,217 +199,127 @@ function Arena() {
             strategist: stratText,
           },
         });
-        setJudgeText(j.text);
-        setJudgeOriginal(j.text);
-        setJudgeStatus("ok");
+        updateTurn(id, {
+          judge: { status: "ok", text: j.text, original: j.text },
+          phase: "done",
+        });
       } catch (e) {
-        setJudgeError(errMsg(e));
-        setJudgeStatus("error");
+        updateTurn(id, {
+          judge: { status: "error", text: "", original: "", error: errMsg(e) },
+          phase: "done",
+        });
       }
       setBusy(false);
-      setPhase("done");
+      // re-focus composer so the user can type another question right away
+      setTimeout(() => composerRef.current?.focus(), 30);
+      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     },
-    [agent, busy, ground, judge],
+    [agent, busy, ground, judge, updateTurn],
   );
 
-  const handleTranslate = async (
-    which: "critic" | "strategist",
-    lang: (typeof LANGS)[number] | null,
-  ) => {
-    const target = which === "critic" ? critic : strategist;
-    const setter = which === "critic" ? setCritic : setStrategist;
-    if (target.status !== "ok") return;
+  const translateAgent = useCallback(
+    async (
+      turnId: string,
+      which: "critic" | "strategist",
+      lang: (typeof LANGS)[number] | null,
+    ) => {
+      const turn = turns.find((t) => t.id === turnId);
+      if (!turn) return;
+      const target = which === "critic" ? turn.critic : turn.strategist;
+      if (target.status !== "ok") return;
+      const apply = (next: AgentState) =>
+        updateTurn(turnId, which === "critic" ? { critic: next } : { strategist: next });
 
-    if (!lang) {
-      // restore
-      setter({ ...target, text: target.original ?? target.text, translatedTo: null });
-      return;
-    }
-    setter({ ...target, translating: true });
-    try {
-      const { text } = await translate({
-        data: { text: target.original ?? target.text, language: lang.key },
-      });
-      setter({
-        ...target,
-        text,
-        translatedTo: lang.label,
-        translating: false,
-      });
-    } catch (e) {
-      setter({ ...target, translating: false });
-      console.error(e);
-    }
-  };
+      if (!lang) {
+        apply({ ...target, text: target.original ?? target.text, translatedTo: null });
+        return;
+      }
+      apply({ ...target, translating: true });
+      try {
+        const { text } = await translate({
+          data: { text: target.original ?? target.text, language: lang.key },
+        });
+        apply({ ...target, text, translatedTo: lang.label, translating: false });
+      } catch (e) {
+        apply({ ...target, translating: false });
+        console.error(e);
+      }
+    },
+    [translate, turns, updateTurn],
+  );
 
-  const handleJudgeTranslate = async (lang: (typeof LANGS)[number] | null) => {
-    if (judgeStatus !== "ok") return;
-    if (!lang) {
-      setJudgeText(judgeOriginal);
-      setJudgeTranslatedTo(null);
-      return;
-    }
-    setJudgeTranslating(true);
-    try {
-      const { text } = await translate({
-        data: { text: judgeOriginal, language: lang.key },
-      });
-      setJudgeText(text);
-      setJudgeTranslatedTo(lang.label);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setJudgeTranslating(false);
-    }
-  };
+  const translateJudge = useCallback(
+    async (turnId: string, lang: (typeof LANGS)[number] | null) => {
+      const turn = turns.find((t) => t.id === turnId);
+      if (!turn || turn.judge.status !== "ok") return;
+      if (!lang) {
+        updateTurn(turnId, {
+          judge: { ...turn.judge, text: turn.judge.original, translatedTo: null },
+        });
+        return;
+      }
+      updateTurn(turnId, { judge: { ...turn.judge, translating: true } });
+      try {
+        const { text } = await translate({
+          data: { text: turn.judge.original, language: lang.key },
+        });
+        updateTurn(turnId, {
+          judge: { ...turn.judge, text, translatedTo: lang.label, translating: false },
+        });
+      } catch (e) {
+        updateTurn(turnId, { judge: { ...turn.judge, translating: false } });
+        console.error(e);
+      }
+    },
+    [translate, turns, updateTurn],
+  );
+
+  useEffect(() => {
+    composerRef.current?.focus();
+  }, []);
+
+  const hasTurns = turns.length > 0;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <NetflixNav />
-      <Hero
-        onSubmit={run}
-        prompt={prompt}
-        setPrompt={setPrompt}
-        busy={busy}
-      />
+      {!hasTurns && <Hero />}
 
-      {/* Arena */}
-      <section ref={arenaRef} className="relative px-4 py-16 md:px-10">
-        <div className="mx-auto max-w-7xl">
-          <SectionHeading
-            kicker="LIVE EPISODE"
-            title="The Arena"
-            sub="Two Groq models. One brutal truth. Grounded in real-time web telemetry."
-          />
-
-          <TelemetryBar phase={phase} telemetry={telemetry} />
-
-          <div className="mt-8 grid gap-6 lg:grid-cols-2">
-            <AgentCard
-              role="critic"
-              title="The Brutal Critic"
-              modelLabel="llama-3.3-70b-versatile"
-              tagline="70B · dismantles assumptions with live data"
-              state={critic}
-              onTranslate={(l) => handleTranslate("critic", l)}
+      <section id="arena" className="relative px-4 pb-40 pt-10 md:px-10">
+        <div className="mx-auto max-w-7xl space-y-12">
+          {turns.map((turn, i) => (
+            <TurnBlock
+              key={turn.id}
+              turn={turn}
+              index={i + 1}
+              onTranslateAgent={(which, lang) => translateAgent(turn.id, which, lang)}
+              onTranslateJudge={(lang) => translateJudge(turn.id, lang)}
             />
-            <AgentCard
-              role="strategist"
-              title="The Lightweight Strategist"
-              modelLabel="llama-3.1-8b-instant"
-              tagline="8B · fast, pragmatic, data-backed roadmaps"
-              state={strategist}
-              onTranslate={(l) => handleTranslate("strategist", l)}
-            />
-          </div>
-
-          {phase === "done" && judgeStatus === "ok" && (
-            <div className="mt-6 flex justify-center">
-              <Button
-                onClick={() => setDrawerOpen(true)}
-                className="bg-netflix bg-netflix-hover h-11 px-6 font-semibold"
-              >
-                <Eye className="mr-2 h-4 w-4" />
-                Re-open Meta-Judge verdict
-              </Button>
-            </div>
-          )}
+          ))}
+          <div ref={bottomRef} />
         </div>
       </section>
 
-      <FounderSection />
-      <VisionSection />
+      {!hasTurns && (
+        <>
+          <FounderSection />
+          <VisionSection />
+        </>
+      )}
       <Footer />
 
-      {/* Meta-Judge drawer — auto-opens the millisecond judge starts */}
-      <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <DrawerContent className="border-t-2 border-[var(--netflix-red)] bg-[#0a0a0a] text-foreground">
-          <DrawerHeader className="border-b border-white/5">
-            <DrawerTitle className="flex items-center gap-3 font-display text-3xl tracking-wider">
-              <Crown className="h-7 w-7 text-[var(--judge)]" />
-              SUPREME META-JUDGE
-              <span className="ml-2 rounded-full bg-[var(--netflix-red)] px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-white">
-                Verdict
-              </span>
-            </DrawerTitle>
-            <DrawerDescription className="text-muted-foreground">
-              llama-3.3-70b-versatile arbitrating both agents against the live telemetry.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div className="mx-auto w-full max-w-4xl overflow-y-auto px-6 pb-12 pt-4">
-            {judgeStatus === "running" && (
-              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                <Loader2 className="h-8 w-8 animate-spin text-[var(--netflix-red)]" />
-                <p className="font-display text-xl tracking-wider">
-                  The Judge is deliberating…
-                </p>
-                <div className="shimmer-bar h-1 w-64 rounded-full bg-white/5" />
-              </div>
-            )}
-            {judgeStatus === "error" && (
-              <div className="rounded-md border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 p-4 text-sm">
-                <p className="font-semibold text-[var(--netflix-red)]">
-                  Meta-Judge signal lost
-                </p>
-                <p className="mt-1 text-muted-foreground">{judgeError}</p>
-              </div>
-            )}
-            {judgeStatus === "ok" && (
-              <>
-                {judgeTranslating && (
-                  <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating verdict…
-                  </div>
-                )}
-                {judgeTranslatedTo && !judgeTranslating && (
-                  <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--netflix-red)]">
-                    Showing verdict in: {judgeTranslatedTo}
-                  </p>
-                )}
-                <article className="prose prose-invert max-w-none prose-headings:font-display prose-headings:tracking-wider prose-h3:text-[var(--judge)] prose-table:text-sm prose-th:bg-white/5">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {judgeText}
-                  </ReactMarkdown>
-                </article>
-                <div className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-4">
-                  <span className="mr-2 text-[10px] uppercase tracking-widest text-muted-foreground">
-                    Translate verdict:
-                  </span>
-                  {LANGS.map((l) => (
-                    <button
-                      key={l.key}
-                      disabled={judgeTranslating}
-                      onClick={() => handleJudgeTranslate(l)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                        judgeTranslatedTo === l.label
-                          ? "border-[var(--netflix-red)] bg-[var(--netflix-red)]/15 text-white"
-                          : "border-white/10 bg-white/[0.03] text-muted-foreground hover:border-white/30 hover:text-white"
-                      } disabled:opacity-50`}
-                    >
-                      <span className="mr-1">{l.flag}</span>
-                      {l.label}
-                    </button>
-                  ))}
-                  <button
-                    disabled={judgeTranslating || !judgeTranslatedTo}
-                    onClick={() => handleJudgeTranslate(null)}
-                    className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-white/30 hover:text-white disabled:opacity-40"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Original
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </DrawerContent>
-      </Drawer>
+      {/* Sticky chat composer */}
+      <Composer
+        composerRef={composerRef}
+        prompt={prompt}
+        setPrompt={setPrompt}
+        busy={busy}
+        onSubmit={() => run(prompt)}
+        showExamples={!hasTurns}
+        onExample={(ex) => run(ex)}
+      />
     </div>
   );
-
-  function _unused() {
-    return EXAMPLES; // keep referenced
-  }
 }
 
 function errMsg(e: unknown): string {
