@@ -355,21 +355,11 @@ function NetflixNav() {
   );
 }
 
-function Hero({
-  onSubmit,
-  prompt,
-  setPrompt,
-  busy,
-}: {
-  onSubmit: (q: string) => void;
-  prompt: string;
-  setPrompt: (s: string) => void;
-  busy: boolean;
-}) {
+function Hero() {
   return (
     <section id="top" className="hero-vignette relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(229,9,20,0.18),transparent_40%)]" />
-      <div className="relative mx-auto max-w-5xl px-4 py-20 md:py-28 text-center">
+      <div className="relative mx-auto max-w-5xl px-4 py-16 md:py-24 text-center">
         <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium tracking-widest text-muted-foreground uppercase">
           <span className="h-2 w-2 animate-pulse-red rounded-full bg-[var(--netflix-red)]" />
           Now Streaming · Live AI Arena · Season 2026
@@ -380,58 +370,229 @@ function Hero({
           <span className="text-[var(--netflix-red)]">ONE BRUTAL TRUTH.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground md:text-lg">
-          Ask anything. We ground it in live web telemetry, pit{" "}
+          Ask anything in the chat below. We ground it in live web telemetry, pit{" "}
           <span className="text-white">llama-3.3-70b</span> against{" "}
           <span className="text-white">llama-3.1-8b</span> on Groq, then a Meta-Judge
-          declares the winner. <span className="text-[var(--netflix-red)]">Zero hallucinations. No diplomatic ties.</span>
+          declares the winner.{" "}
+          <span className="text-[var(--netflix-red)]">Zero hallucinations. No diplomatic ties.</span>
         </p>
+      </div>
+    </section>
+  );
+}
 
+function TurnBlock({
+  turn,
+  index,
+  onTranslateAgent,
+  onTranslateJudge,
+}: {
+  turn: Turn;
+  index: number;
+  onTranslateAgent: (
+    which: "critic" | "strategist",
+    lang: (typeof LANGS)[number] | null,
+  ) => void;
+  onTranslateJudge: (lang: (typeof LANGS)[number] | null) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      {/* User prompt bubble */}
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-tr-sm border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 px-5 py-3 text-white shadow-lg md:max-w-[70%]">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--netflix-red)]">
+            Episode {String(index).padStart(2, "0")} · Your Prompt
+          </p>
+          <p className="mt-1 text-base leading-snug">{turn.prompt}</p>
+        </div>
+      </div>
+
+      <TelemetryBar phase={turn.phase} telemetry={turn.telemetry} />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <AgentCard
+          role="critic"
+          title="The Brutal Critic"
+          modelLabel="llama-3.3-70b-versatile"
+          tagline="70B · dismantles assumptions with live data"
+          state={turn.critic}
+          onTranslate={(l) => onTranslateAgent("critic", l)}
+        />
+        <AgentCard
+          role="strategist"
+          title="The Lightweight Strategist"
+          modelLabel="llama-3.1-8b-instant"
+          tagline="8B · fast, pragmatic, data-backed roadmaps"
+          state={turn.strategist}
+          onTranslate={(l) => onTranslateAgent("strategist", l)}
+        />
+      </div>
+
+      {/* Inline Meta-Judge verdict — appears in the conversation flow */}
+      {turn.judge.status !== "idle" && (
+        <JudgeBlock judge={turn.judge} onTranslate={onTranslateJudge} />
+      )}
+    </div>
+  );
+}
+
+function JudgeBlock({
+  judge,
+  onTranslate,
+}: {
+  judge: JudgeState;
+  onTranslate: (lang: (typeof LANGS)[number] | null) => void;
+}) {
+  return (
+    <div className="overflow-hidden rounded-sm border-2 border-[var(--netflix-red)]/60 bg-gradient-to-br from-[#1a0506] to-[#0a0a0a] shadow-[0_0_40px_rgba(229,9,20,0.15)]">
+      <div className="flex items-center gap-3 border-b border-white/5 bg-black/40 px-5 py-3">
+        <Crown className="h-6 w-6 text-[var(--judge)]" />
+        <h3 className="font-display text-xl tracking-wider text-white md:text-2xl">
+          SUPREME META-JUDGE
+        </h3>
+        <span className="ml-2 rounded-full bg-[var(--netflix-red)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+          Verdict
+        </span>
+      </div>
+      <div className="px-5 py-5 md:px-8 md:py-6">
+        {judge.status === "running" && (
+          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-[var(--netflix-red)]" />
+            <p className="font-display text-lg tracking-wider">
+              The Judge is deliberating…
+            </p>
+            <div className="shimmer-bar h-1 w-56 rounded-full bg-white/5" />
+          </div>
+        )}
+        {judge.status === "error" && (
+          <div className="rounded-md border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 p-4 text-sm">
+            <p className="font-semibold text-[var(--netflix-red)]">
+              Meta-Judge signal lost
+            </p>
+            <p className="mt-1 text-muted-foreground">{judge.error}</p>
+          </div>
+        )}
+        {judge.status === "ok" && (
+          <>
+            {judge.translating && (
+              <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating verdict…
+              </div>
+            )}
+            {judge.translatedTo && !judge.translating && (
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--netflix-red)]">
+                Showing verdict in: {judge.translatedTo}
+              </p>
+            )}
+            <article className="prose prose-invert max-w-none prose-headings:font-display prose-headings:tracking-wider prose-h3:text-[var(--judge)] prose-table:text-sm prose-th:bg-white/5">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{judge.text}</ReactMarkdown>
+            </article>
+            <div className="mt-6 flex flex-wrap items-center gap-1.5 border-t border-white/5 pt-4">
+              <span className="mr-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Translate verdict:
+              </span>
+              {LANGS.map((l) => (
+                <button
+                  key={l.key}
+                  disabled={judge.translating}
+                  onClick={() => onTranslate(l)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    judge.translatedTo === l.label
+                      ? "border-[var(--netflix-red)] bg-[var(--netflix-red)]/15 text-white"
+                      : "border-white/10 bg-white/[0.03] text-muted-foreground hover:border-white/30 hover:text-white"
+                  } disabled:opacity-50`}
+                >
+                  <span className="mr-1">{l.flag}</span>
+                  {l.label}
+                </button>
+              ))}
+              <button
+                disabled={judge.translating || !judge.translatedTo}
+                onClick={() => onTranslate(null)}
+                className="ml-auto inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-white/30 hover:text-white disabled:opacity-40"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Original
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Composer({
+  composerRef,
+  prompt,
+  setPrompt,
+  busy,
+  onSubmit,
+  showExamples,
+  onExample,
+}: {
+  composerRef: React.RefObject<HTMLInputElement | null>;
+  prompt: string;
+  setPrompt: (s: string) => void;
+  busy: boolean;
+  onSubmit: () => void;
+  showExamples: boolean;
+  onExample: (s: string) => void;
+}) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/70 backdrop-blur-xl">
+      <div className="mx-auto max-w-5xl px-4 py-4 md:px-10">
+        {showExamples && (
+          <div className="mb-3 flex flex-wrap justify-center gap-2">
+            {EXAMPLES.map((ex) => (
+              <button
+                key={ex}
+                disabled={busy}
+                onClick={() => onExample(ex)}
+                className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-muted-foreground transition hover:border-[var(--netflix-red)] hover:bg-[var(--netflix-red)]/10 hover:text-white disabled:opacity-50"
+              >
+                {ex}
+              </button>
+            ))}
+          </div>
+        )}
         <form
-          id="arena"
           onSubmit={(e) => {
             e.preventDefault();
-            onSubmit(prompt);
+            onSubmit();
           }}
-          className="mx-auto mt-10 flex max-w-3xl flex-col gap-3 sm:flex-row"
+          className="flex items-center gap-2"
         >
           <input
+            ref={composerRef}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             disabled={busy}
-            placeholder="e.g. Who actually wins the 2026 FIFA World Cup?"
-            className="h-14 flex-1 rounded-sm border border-white/15 bg-black/60 px-5 text-base text-white placeholder:text-muted-foreground focus:border-[var(--netflix-red)] focus:outline-none focus:ring-2 ring-netflix"
+            placeholder={
+              busy
+                ? "Agents are debating… you can queue your next thought."
+                : "Ask anything — we'll ground it in live telemetry."
+            }
+            className="h-12 flex-1 rounded-sm border border-white/15 bg-black/70 px-4 text-sm text-white placeholder:text-muted-foreground focus:border-[var(--netflix-red)] focus:outline-none focus:ring-2 ring-netflix md:h-14 md:text-base md:px-5"
           />
           <button
             type="submit"
             disabled={busy || !prompt.trim()}
-            className="bg-netflix bg-netflix-hover inline-flex h-14 items-center justify-center gap-2 rounded-sm px-7 text-base font-bold uppercase tracking-wider text-white transition disabled:opacity-50"
+            className="bg-netflix bg-netflix-hover inline-flex h-12 items-center justify-center gap-2 rounded-sm px-4 text-sm font-bold uppercase tracking-wider text-white transition disabled:opacity-50 md:h-14 md:px-6 md:text-base"
           >
             {busy ? (
               <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
-              <Swords className="h-5 w-5" />
+              <Send className="h-5 w-5" />
             )}
-            {busy ? "Streaming…" : "Start Duel"}
+            <span className="hidden sm:inline">{busy ? "Streaming" : "Send"}</span>
           </button>
         </form>
-
-        <div className="mx-auto mt-5 flex max-w-3xl flex-wrap justify-center gap-2">
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex}
-              disabled={busy}
-              onClick={() => {
-                setPrompt(ex);
-                onSubmit(ex);
-              }}
-              className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-muted-foreground transition hover:border-[var(--netflix-red)] hover:bg-[var(--netflix-red)]/10 hover:text-white disabled:opacity-50"
-            >
-              {ex}
-            </button>
-          ))}
-        </div>
+        <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
+          Live telemetry · 2 Groq models · 1 Meta-Judge · zero hallucinations
+        </p>
       </div>
-    </section>
+    </div>
   );
 }
 
