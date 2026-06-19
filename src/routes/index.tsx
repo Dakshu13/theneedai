@@ -239,6 +239,27 @@ function Arena() {
     }
   };
 
+  const handleJudgeTranslate = async (lang: (typeof LANGS)[number] | null) => {
+    if (judgeStatus !== "ok") return;
+    if (!lang) {
+      setJudgeText(judgeOriginal);
+      setJudgeTranslatedTo(null);
+      return;
+    }
+    setJudgeTranslating(true);
+    try {
+      const { text } = await translate({
+        data: { text: judgeOriginal, language: lang.key },
+      });
+      setJudgeText(text);
+      setJudgeTranslatedTo(lang.label);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setJudgeTranslating(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <NetflixNav />
