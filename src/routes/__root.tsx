@@ -77,15 +77,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Theneedai" },
+      { name: "description", content: "The ai which is made to get the best response from debate among ai models" },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Theneedai" },
+      { property: "og:description", content: "The ai which is made to get the best response from debate among ai models" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
       { title: "theneed.ai — Adversarial Arena" },
+      { name: "twitter:title", content: "Theneedai" },
+      { name: "twitter:description", content: "The ai which is made to get the best response from debate among ai models" },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/d66226a2-f534-41da-9f06-70a49e6b4918/id-preview-3e4be608--9d12f657-7e5e-4e57-8769-012501dccfe7.lovable.app-1781866491434.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/d66226a2-f534-41da-9f06-70a49e6b4918/id-preview-3e4be608--9d12f657-7e5e-4e57-8769-012501dccfe7.lovable.app-1781866491434.png" },
     ],
     links: [
       {
