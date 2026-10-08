@@ -1,42 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-
-async function groqChat(opts: {
-  model: string;
-  system: string;
-  user: string;
-  temperature?: number;
-  maxTokens?: number;
-}): Promise<string> {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) throw new Error("GROQ_API_KEY missing");
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      model: opts.model,
-      temperature: opts.temperature ?? 0.55,
-      max_tokens: opts.maxTokens ?? 1100,
-      messages: [
-        { role: "system", content: opts.system },
-        { role: "user", content: opts.user },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Groq ${res.status}: ${text.slice(0, 240)}`);
-  }
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  return data.choices?.[0]?.message?.content?.trim() ?? "";
-}
+import { astraStream } from "./ai-gateway.server";
 
 async function tavilySearch(query: string): Promise<{
   results: Array<{ title: string; url: string; content: string }>;
@@ -110,7 +74,7 @@ export const groundQuery = createServerFn({ method: "POST" })
     };
   });
 
-/** STEP 2 — Run a single grounded agent. Errors propagate; caller uses Promise.allSettled. */
+/** STEP 2 — Run a single grounded agent on the AI gateway. Errors propagate; caller uses Promise.allSettled. */
 export const runAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
@@ -123,7 +87,6 @@ export const runAgent = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const isCritic = data.agent === "critic";
-    const model = isCritic ? "llama-3.3-70b-versatile" : "llama-3.1-8b-instant";
     const system = isCritic
       ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
 
@@ -147,14 +110,13 @@ Hard rules:
 
 ${data.telemetry}`;
 
-    const text = await groqChat({
-      model,
+    const { result } = astraStream({
       system,
       user: data.prompt,
-      temperature: isCritic ? 0.6 : 0.4,
-      maxTokens: 2200,
+      effort: isCritic ? "medium" : "low",
     });
-    return { agent: data.agent, model, text };
+    const text = (await result.text).trim();
+    return { agent: data.agent, text };
   });
 
 /** STEP 3 — Meta-Judge synthesis. */
@@ -192,17 +154,12 @@ ${data.telemetry}`;
 
     const user = `USER PROMPT:\n${data.prompt}\n\n---\n\n## Brutal Critic output:\n${data.critic ?? "(this agent failed — judge based only on the Strategist and the telemetry)"}\n\n---\n\n## Lightweight Strategist output:\n${data.strategist ?? "(this agent failed — judge based only on the Critic and the telemetry)"}\n\n---\nNow render the three required sections exactly.`;
 
-    const text = await groqChat({
-      model: "llama-3.3-70b-versatile",
-      system,
-      user,
-      temperature: 0.3,
-      maxTokens: 2400,
-    });
+    const { result } = astraStream({ system, user, effort: "medium" });
+    const text = (await result.text).trim();
     return { text };
   });
 
-/** STEP 4 — Native deterministic translation via Groq. */
+/** STEP 4 — Native deterministic translation via the AI gateway. */
 export const translateText = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
@@ -213,12 +170,11 @@ export const translateText = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const text = await groqChat({
-      model: "llama-3.1-8b-instant",
+    const { result } = astraStream({
       system: `Translate the following text directly into ${data.language}. Output ONLY the raw processed translation text. Preserve markdown formatting (headings, lists, tables, bold). Do not include any introductory commentary, metadata wrappers, language labels, quotes, or pleasantries.`,
       user: data.text,
-      temperature: 0.2,
-      maxTokens: 2200,
+      effort: "low",
     });
+    const text = (await result.text).trim();
     return { text };
   });

@@ -30,13 +30,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A 2-model adversarial arena powered by Groq and live web telemetry. Watch llama-3.3-70b and llama-3.1-8b debate grounded facts in real-time, then a Meta-Judge declares the winner.",
+          "A 2-agent adversarial arena powered by Lovable AI and live web telemetry. Watch The Brutal Critic and The Lightweight Strategist debate grounded facts in real-time, then a Meta-Judge declares the winner.",
       },
       { property: "og:title", content: "theneed.ai — Adversarial AI Arena" },
       {
         property: "og:description",
         content:
-          "Two Groq agents debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
+          "Two grounded AI agents debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
       },
     ],
   }),
@@ -369,8 +369,8 @@ function Hero() {
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground md:text-lg">
           Ask anything in the chat below. We ground it in live web telemetry, pit{" "}
-          <span className="text-white">llama-3.3-70b</span> against{" "}
-          <span className="text-white">llama-3.1-8b</span> on Groq, then a Meta-Judge
+          <span className="text-white">The Brutal Critic</span> against{" "}
+          <span className="text-white">The Lightweight Strategist</span>, then a Meta-Judge
           declares the winner.{" "}
           <span className="text-[var(--netflix-red)]">Zero hallucinations. No diplomatic ties.</span>
         </p>
@@ -411,16 +411,16 @@ function TurnBlock({
         <AgentCard
           role="critic"
           title="The Brutal Critic"
-          modelLabel="llama-3.3-70b-versatile"
-          tagline="70B · dismantles assumptions with live data"
+          modelLabel="GPT-6 Astra · deep"
+          tagline="Deep reasoning · dismantles assumptions with live data"
           state={turn.critic}
           onTranslate={(l) => onTranslateAgent("critic", l)}
         />
         <AgentCard
           role="strategist"
           title="The Lightweight Strategist"
-          modelLabel="llama-3.1-8b-instant"
-          tagline="8B · fast, pragmatic, data-backed roadmaps"
+          modelLabel="GPT-6 Astra · fast"
+          tagline="Fast lane · pragmatic, data-backed roadmaps"
           state={turn.strategist}
           onTranslate={(l) => onTranslateAgent("strategist", l)}
         />
@@ -587,7 +587,7 @@ function Composer({
           </button>
         </form>
         <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
-          Live telemetry · 2 Groq models · 1 Meta-Judge · zero hallucinations
+          Live telemetry · 2 grounded agents · 1 Meta-Judge · zero hallucinations
         </p>
       </div>
     </div>
@@ -712,7 +712,7 @@ function AgentCard({
             {modelLabel}
           </code>
           <p className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
-            via Groq
+            via Lovable AI
           </p>
         </div>
       </div>
@@ -921,7 +921,7 @@ function Footer() {
     <footer className="border-t border-white/5 bg-black px-4 py-10 text-center text-xs text-muted-foreground">
       <p>
         <Sparkles className="mr-1 inline h-3 w-3 text-[var(--netflix-red)]" />
-        theneed.ai — adversarial AI arena · powered by Groq + Tavily live telemetry · © 2026
+        theneed.ai — adversarial AI arena · powered by Lovable AI + Tavily live telemetry · © 2026
       </p>
     </footer>
   );
