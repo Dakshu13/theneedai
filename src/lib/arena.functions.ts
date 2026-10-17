@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { astraStream } from "./ai-gateway.server";
+import { astraStream, claudeStream, geminiStream } from "./ai-gateway.server";
 
 async function tavilySearch(query: string): Promise<{
   results: Array<{ title: string; url: string; content: string }>;
