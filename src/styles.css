@@ -88,6 +88,7 @@
   --netflix-red-dark: #b00710;
   --critic: oklch(0.65 0.22 28);             /* red-orange */
   --strategist: oklch(0.7 0.18 230);         /* cool blue */
+  --visionary: oklch(0.72 0.16 160);         /* teal-green */
   --judge: oklch(0.78 0.17 85);              /* gold */
   --font-display: "Bebas Neue", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
@@ -185,6 +186,9 @@
 }
 @utility glow-strategist {
   box-shadow: 0 0 0 1px rgba(80,160,255,0.35), 0 25px 60px -20px rgba(80,160,255,0.3);
+}
+@utility glow-visionary {
+  box-shadow: 0 0 0 1px rgba(60,220,170,0.35), 0 25px 60px -20px rgba(60,220,170,0.3);
 }
 @utility glow-judge {
   box-shadow: 0 0 0 1px rgba(255,200,80,0.4), 0 25px 60px -20px rgba(255,180,60,0.35);

@@ -30,13 +30,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A 2-agent adversarial arena powered by Lovable AI and live web telemetry. Watch The Brutal Critic and The Lightweight Strategist debate grounded facts in real-time, then a Meta-Judge declares the winner.",
+          "A 3-model adversarial arena powered by Lovable AI and live web telemetry. GPT-6 Astra, Claude Sonnet 5 and Gemini 3.8 Flash debate grounded facts in real-time, then a Meta-Judge declares the winner.",
       },
       { property: "og:title", content: "theneed.ai — Adversarial AI Arena" },
       {
         property: "og:description",
         content:
-          "Two grounded AI agents debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
+          "Three grounded AI models debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
       },
     ],
   }),
@@ -72,6 +72,7 @@ type Turn = {
   } | null;
   critic: AgentState;
   strategist: AgentState;
+  visionary: AgentState;
   judge: JudgeState;
 };
 
@@ -119,6 +120,7 @@ function Arena() {
         telemetry: null,
         critic: { status: "running", text: "" },
         strategist: { status: "running", text: "" },
+        visionary: { status: "running", text: "" },
         judge: { status: "idle", text: "", original: "" },
       };
       setTurns((prev) => [...prev, newTurn]);
@@ -143,6 +145,7 @@ function Arena() {
         updateTurn(id, {
           critic: { status: "error", text: "", error: msg },
           strategist: { status: "error", text: "", error: msg },
+          visionary: { status: "error", text: "", error: msg },
           phase: "done",
         });
         setBusy(false);
@@ -150,13 +153,15 @@ function Arena() {
         return;
       }
 
-      const [criticRes, stratRes] = await Promise.allSettled([
+      const [criticRes, stratRes, visRes] = await Promise.allSettled([
         agent({ data: { agent: "critic", prompt: q, telemetry: tele.telemetry } }),
         agent({ data: { agent: "strategist", prompt: q, telemetry: tele.telemetry } }),
+        agent({ data: { agent: "visionary", prompt: q, telemetry: tele.telemetry } }),
       ]);
 
       const criticText = criticRes.status === "fulfilled" ? criticRes.value.text : null;
       const stratText = stratRes.status === "fulfilled" ? stratRes.value.text : null;
+      const visText = visRes.status === "fulfilled" ? visRes.value.text : null;
 
       updateTurn(id, {
         critic:
@@ -167,9 +172,13 @@ function Arena() {
           stratRes.status === "fulfilled"
             ? { status: "ok", text: stratRes.value.text, original: stratRes.value.text }
             : { status: "error", text: "", error: errMsg(stratRes.reason) },
+        visionary:
+          visRes.status === "fulfilled"
+            ? { status: "ok", text: visRes.value.text, original: visRes.value.text }
+            : { status: "error", text: "", error: errMsg(visRes.reason) },
       });
 
-      if (!criticText && !stratText) {
+      if (!criticText && !stratText && !visText) {
         updateTurn(id, { phase: "done" });
         setBusy(false);
         composerRef.current?.focus();
@@ -188,6 +197,7 @@ function Arena() {
             telemetry: tele.telemetry,
             critic: criticText,
             strategist: stratText,
+            visionary: visText,
           },
         });
         updateTurn(id, {
@@ -211,15 +221,14 @@ function Arena() {
   const translateAgent = useCallback(
     async (
       turnId: string,
-      which: "critic" | "strategist",
+      which: "critic" | "strategist" | "visionary",
       lang: (typeof LANGS)[number] | null,
     ) => {
       const turn = turns.find((t) => t.id === turnId);
       if (!turn) return;
-      const target = which === "critic" ? turn.critic : turn.strategist;
+      const target = turn[which];
       if (target.status !== "ok") return;
-      const apply = (next: AgentState) =>
-        updateTurn(turnId, which === "critic" ? { critic: next } : { strategist: next });
+      const apply = (next: AgentState) => updateTurn(turnId, { [which]: next });
 
       if (!lang) {
         apply({ ...target, text: target.original ?? target.text, translatedTo: null });
@@ -363,15 +372,16 @@ function Hero() {
           Now Streaming · Live AI Arena · Season 2026
         </div>
         <h1 className="font-display text-5xl leading-[0.95] tracking-wider text-white md:text-7xl lg:text-8xl">
-          TWO MODELS.
+          THREE MODELS.
           <br />
           <span className="text-[var(--netflix-red)]">ONE BRUTAL TRUTH.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground md:text-lg">
           Ask anything in the chat below. We ground it in live web telemetry, pit{" "}
-          <span className="text-white">The Brutal Critic</span> against{" "}
-          <span className="text-white">The Lightweight Strategist</span>, then a Meta-Judge
-          declares the winner.{" "}
+          <span className="text-white">GPT-6 Astra</span>,{" "}
+          <span className="text-white">Claude Sonnet 5</span> and{" "}
+          <span className="text-white">Gemini 3.8 Flash</span> against each other, then a
+          Meta-Judge declares the winner.{" "}
           <span className="text-[var(--netflix-red)]">Zero hallucinations. No diplomatic ties.</span>
         </p>
       </div>
@@ -388,7 +398,7 @@ function TurnBlock({
   turn: Turn;
   index: number;
   onTranslateAgent: (
-    which: "critic" | "strategist",
+    which: "critic" | "strategist" | "visionary",
     lang: (typeof LANGS)[number] | null,
   ) => void;
   onTranslateJudge: (lang: (typeof LANGS)[number] | null) => void;
@@ -407,11 +417,11 @@ function TurnBlock({
 
       <TelemetryBar phase={turn.phase} telemetry={turn.telemetry} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         <AgentCard
           role="critic"
           title="The Brutal Critic"
-          modelLabel="GPT-6 Astra · deep"
+          modelLabel="GPT-6 Astra"
           tagline="Deep reasoning · dismantles assumptions with live data"
           state={turn.critic}
           onTranslate={(l) => onTranslateAgent("critic", l)}
@@ -419,10 +429,18 @@ function TurnBlock({
         <AgentCard
           role="strategist"
           title="The Lightweight Strategist"
-          modelLabel="GPT-6 Astra · fast"
-          tagline="Fast lane · pragmatic, data-backed roadmaps"
+          modelLabel="Claude Sonnet 5"
+          tagline="Pragmatic, data-backed roadmaps and predictions"
           state={turn.strategist}
           onTranslate={(l) => onTranslateAgent("strategist", l)}
+        />
+        <AgentCard
+          role="visionary"
+          title="The Contrarian Visionary"
+          modelLabel="Gemini 3.8 Flash"
+          tagline="Second-order effects and underdog scenarios"
+          state={turn.visionary}
+          onTranslate={(l) => onTranslateAgent("visionary", l)}
         />
       </div>
 
@@ -587,7 +605,7 @@ function Composer({
           </button>
         </form>
         <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
-          Live telemetry · 2 grounded agents · 1 Meta-Judge · zero hallucinations
+          Live telemetry · 3 grounded agents · 1 Meta-Judge · zero hallucinations
         </p>
       </div>
     </div>
@@ -639,7 +657,7 @@ function TelemetryBar({
               {grounding
                 ? "Fetching live web telemetry via Tavily…"
                 : telemetry
-                  ? `${telemetry.sourceCount} verified live sources injected into both agents`
+                  ? `${telemetry.sourceCount} verified live sources injected into all three agents`
                   : "Awaiting your prompt — telemetry will spin up on submit."}
             </p>
           </div>
@@ -674,17 +692,26 @@ function AgentCard({
   state,
   onTranslate,
 }: {
-  role: "critic" | "strategist";
+  role: "critic" | "strategist" | "visionary";
   title: string;
   modelLabel: string;
   tagline: string;
   state: AgentState;
   onTranslate: (lang: (typeof LANGS)[number] | null) => void;
 }) {
-  const isCritic = role === "critic";
-  const accent = isCritic ? "var(--critic)" : "var(--strategist)";
-  const glow = isCritic ? "glow-critic" : "glow-strategist";
-  const Icon = isCritic ? Swords : Brain;
+  const accent =
+    role === "critic"
+      ? "var(--critic)"
+      : role === "strategist"
+        ? "var(--strategist)"
+        : "var(--visionary)";
+  const glow =
+    role === "critic"
+      ? "glow-critic"
+      : role === "strategist"
+        ? "glow-strategist"
+        : "glow-visionary";
+  const Icon = role === "critic" ? Swords : role === "strategist" ? Brain : Sparkles;
 
   return (
     <div
@@ -894,10 +921,10 @@ function VisionSection() {
               The Belief
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
-              One model alone will always drift. <span className="text-white">Two
-              adversarial models, forced to cite the same live telemetry, with a
-              third sitting in judgment</span> — that's the only honest unit of
-              AI inference I trust to make a real-world call.
+              One model alone will always drift. <span className="text-white">Three
+              adversarial models from three different families, forced to cite the
+              same live telemetry, with a fourth sitting in judgment</span> — that's
+              the only honest unit of AI inference I trust to make a real-world call.
             </p>
           </div>
         </div>

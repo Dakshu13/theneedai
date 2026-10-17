@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { astraStream } from "./ai-gateway.server";
+import { astraStream, claudeStream, geminiStream } from "./ai-gateway.server";
 
 async function tavilySearch(query: string): Promise<{
   results: Array<{ title: string; url: string; content: string }>;
@@ -79,16 +79,16 @@ export const runAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
       .object({
-        agent: z.enum(["critic", "strategist"]),
+        agent: z.enum(["critic", "strategist", "visionary"]),
         prompt: z.string().min(1),
         telemetry: z.string(),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const isCritic = data.agent === "critic";
-    const system = isCritic
-      ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+    const system =
+      data.agent === "critic"
+        ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
 
 Hard rules:
 - NEVER fabricate names, numbers, dates, scores, managers, rankings, or streaks. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
@@ -99,7 +99,8 @@ Hard rules:
 - Respond in English.
 
 ${data.telemetry}`
-      : `You are **The Lightweight Strategist**. Deliver a thorough, actionable answer — minimum 5–8 substantive paragraphs or well-developed sections covering context, the strategic read, a concrete roadmap or prediction, risks, and what to watch next. Anchor every claim in [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+        : data.agent === "strategist"
+          ? `You are **The Lightweight Strategist**. Deliver a thorough, actionable answer — minimum 5–8 substantive paragraphs or well-developed sections covering context, the strategic read, a concrete roadmap or prediction, risks, and what to watch next. Anchor every claim in [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
 
 Hard rules:
 - NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
@@ -108,14 +109,24 @@ Hard rules:
 - Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
 - Be structured, pragmatic, and forward-looking. Respond in English.
 
+${data.telemetry}`
+          : `You are **The Contrarian Visionary**. Deliver a thorough, imaginative answer — minimum 5–8 substantive paragraphs or well-developed sections. Your job is to surface the scenario the other agents will miss: second-order effects, underdog outcomes, and long-horizon shifts — but every factual claim MUST still be anchored in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+
+Hard rules:
+- NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry". Speculation is allowed only when clearly labelled as a scenario, never as fact.
+- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
+- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
+- Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
+- Be bold, creative, and future-facing — but never ungrounded. Respond in English.
+
 ${data.telemetry}`;
 
-    const { result } = astraStream({
-      system,
-      user: data.prompt,
-      effort: isCritic ? "medium" : "low",
-    });
-    const text = (await result.text).trim();
+    const text =
+      data.agent === "critic"
+        ? (await astraStream({ system, user: data.prompt, effort: "medium" }).result.text).trim()
+        : data.agent === "strategist"
+          ? (await claudeStream({ system, user: data.prompt }).result.text).trim()
+          : (await geminiStream({ system, user: data.prompt }).result.text).trim();
     return { agent: data.agent, text };
   });
 
@@ -128,19 +139,20 @@ export const metaJudge = createServerFn({ method: "POST" })
         telemetry: z.string(),
         critic: z.string().nullable(),
         strategist: z.string().nullable(),
+        visionary: z.string().nullable(),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const system = `You are **The Supreme Meta-Judge**. Arbitrate between two AI agents using ONLY the live telemetry below. Diplomatic ties or "both have merit" verdicts are BANNED — declare an absolute winner.
+    const system = `You are **The Supreme Meta-Judge**. Arbitrate between three AI agents using ONLY the live telemetry below. Diplomatic ties or "both have merit" verdicts are BANNED — declare an absolute winner.
 
 Output this markdown structure, using prose and bullets (NOT tables unless the underlying question is genuinely tabular):
 
 ### 🏆 THE WINNING ANSWER
-One non-neutral sentence naming the winner ("The Brutal Critic" or "The Lightweight Strategist"), followed by 3–5 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.
+One non-neutral sentence naming the winner ("The Brutal Critic", "The Lightweight Strategist", or "The Contrarian Visionary"), followed by 3–5 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.
 
 ### 📊 EVIDENCE FROM LIVE TELEMETRY
-4–8 bullet points. Each bullet states one verified fact from the telemetry, who used it correctly (Critic / Strategist / both / neither), and links the source inline as [Source Title](https://full-url) using the exact URLs from the telemetry. Use a markdown table here ONLY if the data is inherently tabular; otherwise bullets.
+4–8 bullet points. Each bullet states one verified fact from the telemetry, who used it correctly (Critic / Strategist / Visionary / several / none), and links the source inline as [Source Title](https://full-url) using the exact URLs from the telemetry. Use a markdown table here ONLY if the data is inherently tabular; otherwise bullets.
 
 ### 🎯 BOTTOM LINE
 3–6 bullet points exposing where either model drifted from its persona, invented unverified facts, or failed to align with real-time reality. Be brutally specific.
@@ -152,7 +164,7 @@ Rules: never invent URLs or facts; use only telemetry URLs; every cited claim mu
 
 ${data.telemetry}`;
 
-    const user = `USER PROMPT:\n${data.prompt}\n\n---\n\n## Brutal Critic output:\n${data.critic ?? "(this agent failed — judge based only on the Strategist and the telemetry)"}\n\n---\n\n## Lightweight Strategist output:\n${data.strategist ?? "(this agent failed — judge based only on the Critic and the telemetry)"}\n\n---\nNow render the three required sections exactly.`;
+    const user = `USER PROMPT:\n${data.prompt}\n\n---\n\n## Brutal Critic output:\n${data.critic ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\n\n## Lightweight Strategist output:\n${data.strategist ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\n\n## Contrarian Visionary output:\n${data.visionary ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\nNow render the three required sections exactly.`;
 
     const { result } = astraStream({ system, user, effort: "medium" });
     const text = (await result.text).trim();
