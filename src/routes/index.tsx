@@ -30,13 +30,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A 2-agent adversarial arena powered by Lovable AI and live web telemetry. Watch The Brutal Critic and The Lightweight Strategist debate grounded facts in real-time, then a Meta-Judge declares the winner.",
+          "A 3-model adversarial arena powered by Lovable AI and live web telemetry. GPT-6 Astra, Claude Sonnet 5 and Gemini 3.8 Flash debate grounded facts in real-time, then a Meta-Judge declares the winner.",
       },
       { property: "og:title", content: "theneed.ai — Adversarial AI Arena" },
       {
         property: "og:description",
         content:
-          "Two grounded AI agents debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
+          "Three grounded AI models debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
       },
     ],
   }),
@@ -657,7 +657,7 @@ function TelemetryBar({
               {grounding
                 ? "Fetching live web telemetry via Tavily…"
                 : telemetry
-                  ? `${telemetry.sourceCount} verified live sources injected into both agents`
+                  ? `${telemetry.sourceCount} verified live sources injected into all three agents`
                   : "Awaiting your prompt — telemetry will spin up on submit."}
             </p>
           </div>
@@ -921,10 +921,10 @@ function VisionSection() {
               The Belief
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
-              One model alone will always drift. <span className="text-white">Two
-              adversarial models, forced to cite the same live telemetry, with a
-              third sitting in judgment</span> — that's the only honest unit of
-              AI inference I trust to make a real-world call.
+              One model alone will always drift. <span className="text-white">Three
+              adversarial models from three different families, forced to cite the
+              same live telemetry, with a fourth sitting in judgment</span> — that's
+              the only honest unit of AI inference I trust to make a real-world call.
             </p>
           </div>
         </div>
