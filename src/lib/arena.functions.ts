@@ -164,7 +164,7 @@ Rules: never invent URLs or facts; use only telemetry URLs; every cited claim mu
 
 ${data.telemetry}`;
 
-    const user = `USER PROMPT:\n${data.prompt}\n\n---\n\n## Brutal Critic output:\n${data.critic ?? "(this agent failed — judge based only on the Strategist and the telemetry)"}\n\n---\n\n## Lightweight Strategist output:\n${data.strategist ?? "(this agent failed — judge based only on the Critic and the telemetry)"}\n\n---\nNow render the three required sections exactly.`;
+    const user = `USER PROMPT:\n${data.prompt}\n\n---\n\n## Brutal Critic output:\n${data.critic ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\n\n## Lightweight Strategist output:\n${data.strategist ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\n\n## Contrarian Visionary output:\n${data.visionary ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\nNow render the three required sections exactly.`;
 
     const { result } = astraStream({ system, user, effort: "medium" });
     const text = (await result.text).trim();
