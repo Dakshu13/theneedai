@@ -372,15 +372,16 @@ function Hero() {
           Now Streaming · Live AI Arena · Season 2026
         </div>
         <h1 className="font-display text-5xl leading-[0.95] tracking-wider text-white md:text-7xl lg:text-8xl">
-          TWO MODELS.
+          THREE MODELS.
           <br />
           <span className="text-[var(--netflix-red)]">ONE BRUTAL TRUTH.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground md:text-lg">
           Ask anything in the chat below. We ground it in live web telemetry, pit{" "}
-          <span className="text-white">The Brutal Critic</span> against{" "}
-          <span className="text-white">The Lightweight Strategist</span>, then a Meta-Judge
-          declares the winner.{" "}
+          <span className="text-white">GPT-6 Astra</span>,{" "}
+          <span className="text-white">Claude Sonnet 5</span> and{" "}
+          <span className="text-white">Gemini 3.8 Flash</span> against each other, then a
+          Meta-Judge declares the winner.{" "}
           <span className="text-[var(--netflix-red)]">Zero hallucinations. No diplomatic ties.</span>
         </p>
       </div>
@@ -604,7 +605,7 @@ function Composer({
           </button>
         </form>
         <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
-          Live telemetry · 2 grounded agents · 1 Meta-Judge · zero hallucinations
+          Live telemetry · 3 grounded agents · 1 Meta-Judge · zero hallucinations
         </p>
       </div>
     </div>
@@ -691,17 +692,26 @@ function AgentCard({
   state,
   onTranslate,
 }: {
-  role: "critic" | "strategist";
+  role: "critic" | "strategist" | "visionary";
   title: string;
   modelLabel: string;
   tagline: string;
   state: AgentState;
   onTranslate: (lang: (typeof LANGS)[number] | null) => void;
 }) {
-  const isCritic = role === "critic";
-  const accent = isCritic ? "var(--critic)" : "var(--strategist)";
-  const glow = isCritic ? "glow-critic" : "glow-strategist";
-  const Icon = isCritic ? Swords : Brain;
+  const accent =
+    role === "critic"
+      ? "var(--critic)"
+      : role === "strategist"
+        ? "var(--strategist)"
+        : "var(--visionary)";
+  const glow =
+    role === "critic"
+      ? "glow-critic"
+      : role === "strategist"
+        ? "glow-strategist"
+        : "glow-visionary";
+  const Icon = role === "critic" ? Swords : role === "strategist" ? Brain : Sparkles;
 
   return (
     <div
