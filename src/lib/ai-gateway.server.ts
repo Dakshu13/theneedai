@@ -56,3 +56,44 @@ export function astraStream(opts: {
   });
   return { result, getRunId: runIdFetch.getRunId };
 }
+
+/** Streamed Claude call through the native Messages API. Always stream; consume result.text server-side. */
+export function claudeStream(opts: { system: string; user: string }) {
+  const runIdFetch = createLovableAiGatewayRunIdFetch();
+  const anthropic = createAnthropic({
+    baseURL: GATEWAY_URL,
+    apiKey: process.env["LOVABLE_API_KEY"]!,
+    headers: { "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+    fetch: runIdFetch.fetch,
+  });
+  const result = streamText({
+    model: anthropic("anthropic/claude-sonnet-5"),
+    maxOutputTokens: 16000,
+    maxRetries: 0,
+    system: opts.system,
+    messages: [{ role: "user", content: opts.user }],
+  });
+  return { result, getRunId: runIdFetch.getRunId };
+}
+
+/** Streamed Gemini call through the OpenAI-compatible Chat Completions endpoint. */
+export function geminiStream(opts: { system: string; user: string }) {
+  const runIdFetch = createLovableAiGatewayRunIdFetch();
+  const provider = createOpenAICompatible({
+    name: "lovable",
+    baseURL: GATEWAY_URL,
+    apiKey: process.env["LOVABLE_API_KEY"]!,
+    headers: {
+      "Lovable-API-Key": process.env["LOVABLE_API_KEY"]!,
+      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+    },
+    fetch: runIdFetch.fetch,
+  });
+  const result = streamText({
+    model: provider("google/gemini-3.5-flash"),
+    maxRetries: 0,
+    system: opts.system,
+    messages: [{ role: "user", content: opts.user }],
+  });
+  return { result, getRunId: runIdFetch.getRunId };
+}
