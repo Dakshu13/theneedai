@@ -72,6 +72,7 @@ type Turn = {
   } | null;
   critic: AgentState;
   strategist: AgentState;
+  visionary: AgentState;
   judge: JudgeState;
 };
 
@@ -119,6 +120,7 @@ function Arena() {
         telemetry: null,
         critic: { status: "running", text: "" },
         strategist: { status: "running", text: "" },
+        visionary: { status: "running", text: "" },
         judge: { status: "idle", text: "", original: "" },
       };
       setTurns((prev) => [...prev, newTurn]);
@@ -143,6 +145,7 @@ function Arena() {
         updateTurn(id, {
           critic: { status: "error", text: "", error: msg },
           strategist: { status: "error", text: "", error: msg },
+          visionary: { status: "error", text: "", error: msg },
           phase: "done",
         });
         setBusy(false);
