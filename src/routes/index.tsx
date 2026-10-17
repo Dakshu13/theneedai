@@ -153,13 +153,15 @@ function Arena() {
         return;
       }
 
-      const [criticRes, stratRes] = await Promise.allSettled([
+      const [criticRes, stratRes, visRes] = await Promise.allSettled([
         agent({ data: { agent: "critic", prompt: q, telemetry: tele.telemetry } }),
         agent({ data: { agent: "strategist", prompt: q, telemetry: tele.telemetry } }),
+        agent({ data: { agent: "visionary", prompt: q, telemetry: tele.telemetry } }),
       ]);
 
       const criticText = criticRes.status === "fulfilled" ? criticRes.value.text : null;
       const stratText = stratRes.status === "fulfilled" ? stratRes.value.text : null;
+      const visText = visRes.status === "fulfilled" ? visRes.value.text : null;
 
       updateTurn(id, {
         critic:
@@ -170,9 +172,13 @@ function Arena() {
           stratRes.status === "fulfilled"
             ? { status: "ok", text: stratRes.value.text, original: stratRes.value.text }
             : { status: "error", text: "", error: errMsg(stratRes.reason) },
+        visionary:
+          visRes.status === "fulfilled"
+            ? { status: "ok", text: visRes.value.text, original: visRes.value.text }
+            : { status: "error", text: "", error: errMsg(visRes.reason) },
       });
 
-      if (!criticText && !stratText) {
+      if (!criticText && !stratText && !visText) {
         updateTurn(id, { phase: "done" });
         setBusy(false);
         composerRef.current?.focus();
@@ -191,6 +197,7 @@ function Arena() {
             telemetry: tele.telemetry,
             critic: criticText,
             strategist: stratText,
+            visionary: visText,
           },
         });
         updateTurn(id, {
