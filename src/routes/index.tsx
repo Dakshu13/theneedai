@@ -221,15 +221,14 @@ function Arena() {
   const translateAgent = useCallback(
     async (
       turnId: string,
-      which: "critic" | "strategist",
+      which: "critic" | "strategist" | "visionary",
       lang: (typeof LANGS)[number] | null,
     ) => {
       const turn = turns.find((t) => t.id === turnId);
       if (!turn) return;
-      const target = which === "critic" ? turn.critic : turn.strategist;
+      const target = turn[which];
       if (target.status !== "ok") return;
-      const apply = (next: AgentState) =>
-        updateTurn(turnId, which === "critic" ? { critic: next } : { strategist: next });
+      const apply = (next: AgentState) => updateTurn(turnId, { [which]: next });
 
       if (!lang) {
         apply({ ...target, text: target.original ?? target.text, translatedTo: null });
@@ -398,7 +397,7 @@ function TurnBlock({
   turn: Turn;
   index: number;
   onTranslateAgent: (
-    which: "critic" | "strategist",
+    which: "critic" | "strategist" | "visionary",
     lang: (typeof LANGS)[number] | null,
   ) => void;
   onTranslateJudge: (lang: (typeof LANGS)[number] | null) => void;
@@ -417,11 +416,11 @@ function TurnBlock({
 
       <TelemetryBar phase={turn.phase} telemetry={turn.telemetry} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
         <AgentCard
           role="critic"
           title="The Brutal Critic"
-          modelLabel="GPT-6 Astra · deep"
+          modelLabel="GPT-6 Astra"
           tagline="Deep reasoning · dismantles assumptions with live data"
           state={turn.critic}
           onTranslate={(l) => onTranslateAgent("critic", l)}
@@ -429,10 +428,18 @@ function TurnBlock({
         <AgentCard
           role="strategist"
           title="The Lightweight Strategist"
-          modelLabel="GPT-6 Astra · fast"
-          tagline="Fast lane · pragmatic, data-backed roadmaps"
+          modelLabel="Claude Sonnet 5"
+          tagline="Pragmatic, data-backed roadmaps and predictions"
           state={turn.strategist}
           onTranslate={(l) => onTranslateAgent("strategist", l)}
+        />
+        <AgentCard
+          role="visionary"
+          title="The Contrarian Visionary"
+          modelLabel="Gemini 3.8 Flash"
+          tagline="Second-order effects and underdog scenarios"
+          state={turn.visionary}
+          onTranslate={(l) => onTranslateAgent("visionary", l)}
         />
       </div>
 
