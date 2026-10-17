@@ -79,16 +79,16 @@ export const runAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z
       .object({
-        agent: z.enum(["critic", "strategist"]),
+        agent: z.enum(["critic", "strategist", "visionary"]),
         prompt: z.string().min(1),
         telemetry: z.string(),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const isCritic = data.agent === "critic";
-    const system = isCritic
-      ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+    const system =
+      data.agent === "critic"
+        ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
 
 Hard rules:
 - NEVER fabricate names, numbers, dates, scores, managers, rankings, or streaks. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
