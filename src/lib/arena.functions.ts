@@ -139,11 +139,12 @@ export const metaJudge = createServerFn({ method: "POST" })
         telemetry: z.string(),
         critic: z.string().nullable(),
         strategist: z.string().nullable(),
+        visionary: z.string().nullable(),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const system = `You are **The Supreme Meta-Judge**. Arbitrate between two AI agents using ONLY the live telemetry below. Diplomatic ties or "both have merit" verdicts are BANNED — declare an absolute winner.
+    const system = `You are **The Supreme Meta-Judge**. Arbitrate between three AI agents using ONLY the live telemetry below. Diplomatic ties or "both have merit" verdicts are BANNED — declare an absolute winner.
 
 Output this markdown structure, using prose and bullets (NOT tables unless the underlying question is genuinely tabular):
 
