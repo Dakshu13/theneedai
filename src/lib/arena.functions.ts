@@ -99,7 +99,8 @@ Hard rules:
 - Respond in English.
 
 ${data.telemetry}`
-      : `You are **The Lightweight Strategist**. Deliver a thorough, actionable answer — minimum 5–8 substantive paragraphs or well-developed sections covering context, the strategic read, a concrete roadmap or prediction, risks, and what to watch next. Anchor every claim in [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+        : data.agent === "strategist"
+          ? `You are **The Lightweight Strategist**. Deliver a thorough, actionable answer — minimum 5–8 substantive paragraphs or well-developed sections covering context, the strategic read, a concrete roadmap or prediction, risks, and what to watch next. Anchor every claim in [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
 
 Hard rules:
 - NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
@@ -108,14 +109,24 @@ Hard rules:
 - Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
 - Be structured, pragmatic, and forward-looking. Respond in English.
 
+${data.telemetry}`
+          : `You are **The Contrarian Visionary**. Deliver a thorough, imaginative answer — minimum 5–8 substantive paragraphs or well-developed sections. Your job is to surface the scenario the other agents will miss: second-order effects, underdog outcomes, and long-horizon shifts — but every factual claim MUST still be anchored in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
+
+Hard rules:
+- NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry". Speculation is allowed only when clearly labelled as a scenario, never as fact.
+- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
+- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
+- Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
+- Be bold, creative, and future-facing — but never ungrounded. Respond in English.
+
 ${data.telemetry}`;
 
-    const { result } = astraStream({
-      system,
-      user: data.prompt,
-      effort: isCritic ? "medium" : "low",
-    });
-    const text = (await result.text).trim();
+    const text =
+      data.agent === "critic"
+        ? (await astraStream({ system, user: data.prompt, effort: "medium" }).result.text).trim()
+        : data.agent === "strategist"
+          ? (await claudeStream({ system, user: data.prompt }).result.text).trim()
+          : (await geminiStream({ system, user: data.prompt }).result.text).trim();
     return { agent: data.agent, text };
   });
 
