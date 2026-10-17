@@ -90,7 +90,7 @@ export function geminiStream(opts: { system: string; user: string }) {
     fetch: runIdFetch.fetch,
   });
   const result = streamText({
-    model: provider("google/gemini-3.5-flash"),
+    model: provider("google/gemini-3.6-flash"),
     maxRetries: 0,
     system: opts.system,
     messages: [{ role: "user", content: opts.user }],
