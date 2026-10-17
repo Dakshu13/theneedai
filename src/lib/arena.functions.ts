@@ -149,10 +149,10 @@ export const metaJudge = createServerFn({ method: "POST" })
 Output this markdown structure, using prose and bullets (NOT tables unless the underlying question is genuinely tabular):
 
 ### 🏆 THE WINNING ANSWER
-One non-neutral sentence naming the winner ("The Brutal Critic" or "The Lightweight Strategist"), followed by 3–5 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.
+One non-neutral sentence naming the winner ("The Brutal Critic", "The Lightweight Strategist", or "The Contrarian Visionary"), followed by 3–5 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.
 
 ### 📊 EVIDENCE FROM LIVE TELEMETRY
-4–8 bullet points. Each bullet states one verified fact from the telemetry, who used it correctly (Critic / Strategist / both / neither), and links the source inline as [Source Title](https://full-url) using the exact URLs from the telemetry. Use a markdown table here ONLY if the data is inherently tabular; otherwise bullets.
+4–8 bullet points. Each bullet states one verified fact from the telemetry, who used it correctly (Critic / Strategist / Visionary / several / none), and links the source inline as [Source Title](https://full-url) using the exact URLs from the telemetry. Use a markdown table here ONLY if the data is inherently tabular; otherwise bullets.
 
 ### 🎯 BOTTOM LINE
 3–6 bullet points exposing where either model drifted from its persona, invented unverified facts, or failed to align with real-time reality. Be brutally specific.
