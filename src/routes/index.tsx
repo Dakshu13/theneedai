@@ -865,19 +865,38 @@ function FounderSection() {
             Dakshina Moorthy Ramesh
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-            <span className="text-white">MSc AI / NLP candidate at Dublin City University.</span>{" "}
-            Former <span className="text-white">Healthcare Data Analyst at IMSCAN Private Ireland Limited</span>,
-            where he optimized clinical data pipelines for radiology workflows.
-            Off the keyboard, he's a division cricket athlete for{" "}
-            <span className="text-white">Lucan Cricket Club</span> — equally
-            comfortable chasing a swinging delivery and a swinging hallucination.
+            Data Analyst and <span className="text-white">MSc in Computing (AI &amp; NLP) graduate from Dublin City University</span>,
+            awarded a €5,900 Academic Excellence Scholarship. He turns messy, multi-system data into
+            dashboards and models that senior teams can trust — and he plays division cricket for{" "}
+            <span className="text-white">Lucan Cricket Club</span> on weekends.
           </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            {[
+              ["30%", "fewer cross-system data errors in hospital data at IMSCAN"],
+              ["7,340", "reviews tested across 4 AI summarisation pipelines (MSc dissertation)"],
+              ["1.6M+", "flight & weather records modelled to predict delays"],
+            ].map(([n, l]) => (
+              <div key={n} className="rounded-sm border border-white/10 bg-white/[0.03] p-4">
+                <p className="font-display text-3xl tracking-wider text-[var(--netflix-red)]">{n}</p>
+                <p className="mt-1 text-xs leading-snug text-muted-foreground">{l}</p>
+              </div>
+            ))}
+          </div>
+          <ul className="mt-6 space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <li><span className="text-white">IMSCAN · Dublin (Oct 2025 – now)</span> — validates healthcare data for St. Vincent's and Beaumont hospitals under 48-hour deadlines, builds Power BI dashboards for management, and wrote the GDPR documentation the team now uses as its standard.</li>
+            <li><span className="text-white">KRISS.AI · AI Growth Fellow (2025)</span> — built SQL tables to track performance across healthcare and dental client workflows.</li>
+            <li><span className="text-white">Hexnode · Chennai (2023–24)</span> — resolved 250+ queries for 1,000+ enterprise users at 95% satisfaction; automation cut device setup time by 82%.</li>
+            <li><span className="text-white">Dissertation</span> — supervised by Prof. Anya Belz &amp; Dr. Mohammad Saad at DCU, judging AI summaries with ROUGE, BERTScore and human review.</li>
+          </ul>
           <div className="mt-6 flex flex-wrap gap-2">
             {[
               "AI · NLP",
+              "Python · SQL",
+              "Power BI · DAX",
+              "GDPR",
+              "Azure AZ-900",
               "Dublin City University",
-              "Healthcare Data",
-              "IMSCAN Ireland",
+              "Stamp 1G · available now",
               "Lucan CC 🏏",
             ].map((t) => (
               <span
