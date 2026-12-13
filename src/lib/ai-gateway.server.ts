@@ -1,99 +1,97 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { streamText } from "ai";
+import {
+  streamChatCompletion,
+  streamMessage,
+  streamResponse,
+} from "@lovable.dev/ai-gateway";
 
-const LOVABLE_AIG_RUN_ID_HEADER = "X-Lovable-AIG-Run-ID";
-
-/** Request-local fetch wrapper that re-sends the gateway-issued run ID on follow-ups. Never mint IDs in app code. */
-export function createLovableAiGatewayRunIdFetch(initialRunId?: string) {
-  let runId = initialRunId?.trim() || undefined;
-  return {
-    getRunId: () => runId,
-    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-      const headers = new Headers(init?.headers);
-      if (runId && !headers.has(LOVABLE_AIG_RUN_ID_HEADER)) {
-        headers.set(LOVABLE_AIG_RUN_ID_HEADER, runId);
-      }
-      const response = await fetch(input, { ...init, headers });
-      runId ??= response.headers.get(LOVABLE_AIG_RUN_ID_HEADER)?.trim() || undefined;
-      return response;
-    },
-  };
-}
-
-const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1";
-
-/** Streamed gateway call through the Responses API. Astra rejects temperature/top_p/max_tokens — never send them. */
-export function astraStream(opts: {
+type StructuredCall = {
   system: string;
   user: string;
-  effort: "low" | "medium" | "high";
-}) {
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const provider = createOpenAI({
-    baseURL: GATEWAY_URL,
-    apiKey: process.env["LOVABLE_API_KEY"]!,
-    headers: {
-      "Lovable-API-Key": process.env["LOVABLE_API_KEY"]!,
-      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-    },
-    fetch: runIdFetch.fetch,
-  });
-  const result = streamText({
-    model: provider.responses("openai/gpt-6-astra"),
+  schema?: Record<string, unknown>;
+  schemaName?: string;
+};
+
+/** Stream a complete Responses API result. Astra rejects temperature/top_p/max_tokens. */
+export async function astraText(
+  opts: StructuredCall & { effort: "low" | "medium" | "high" },
+): Promise<string> {
+  const stream = await streamResponse({
+    model: "openai/gpt-6-astra",
     instructions: opts.system,
-    messages: [{ role: "user", content: opts.user }],
-    providerOptions: {
-      openai: {
-        store: false,
-        forceReasoning: true,
-        reasoningEffort: opts.effort,
-        reasoningSummary: "auto",
-        include: ["reasoning.encrypted_content"],
-      },
-    },
+    input: opts.user,
+    reasoning: { effort: opts.effort, summary: "auto" },
+    ...(opts.schema && opts.schemaName
+      ? {
+          text: {
+            format: {
+              type: "json_schema" as const,
+              name: opts.schemaName,
+              schema: opts.schema,
+              strict: true,
+            },
+          },
+        }
+      : {}),
   });
-  return { result, getRunId: runIdFetch.getRunId };
+  let text = "";
+  for await (const event of stream) {
+    if (event.type === "response.output_text.delta") text += event.delta;
+    if (event.type === "response.incomplete" || event.type === "response.failed") {
+      throw new Error("The model ended before completing its response.");
+    }
+  }
+  return text.trim();
 }
 
-/** Streamed Claude call through the native Messages API. Always stream; consume result.text server-side. */
-export function claudeStream(opts: { system: string; user: string }) {
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const anthropic = createAnthropic({
-    baseURL: GATEWAY_URL,
-    apiKey: process.env["LOVABLE_API_KEY"]!,
-    headers: { "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch.fetch,
-  });
-  const result = streamText({
-    model: anthropic("anthropic/claude-sonnet-5"),
-    maxOutputTokens: 16000,
-    maxRetries: 0,
+/** Stream a complete native Claude Messages result with optional strict JSON output. */
+export async function claudeText(opts: StructuredCall): Promise<string> {
+  const stream = await streamMessage({
+    model: "anthropic/claude-sonnet-5",
+    max_tokens: 16000,
     system: opts.system,
     messages: [{ role: "user", content: opts.user }],
+    ...(opts.schema
+      ? { output_config: { format: { type: "json_schema" as const, schema: opts.schema } } }
+      : {}),
   });
-  return { result, getRunId: runIdFetch.getRunId };
+  let text = "";
+  for await (const event of stream) {
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+      text += event.delta.text;
+    }
+  }
+  return text.trim();
 }
 
-/** Streamed Gemini call through the OpenAI-compatible Chat Completions endpoint. */
-export function geminiStream(opts: { system: string; user: string }) {
-  const runIdFetch = createLovableAiGatewayRunIdFetch();
-  const provider = createOpenAICompatible({
-    name: "lovable",
-    baseURL: GATEWAY_URL,
-    apiKey: process.env["LOVABLE_API_KEY"]!,
-    headers: {
-      "Lovable-API-Key": process.env["LOVABLE_API_KEY"]!,
-      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-    },
-    fetch: runIdFetch.fetch,
+/** Stream a complete Gemini Chat Completions result with optional strict JSON output. */
+export async function geminiText(opts: StructuredCall): Promise<string> {
+  const stream = await streamChatCompletion({
+    model: "google/gemini-3.8-flash",
+    messages: [
+      { role: "system", content: opts.system },
+      { role: "user", content: opts.user },
+    ],
+    ...(opts.schema && opts.schemaName
+      ? {
+          response_format: {
+            type: "json_schema" as const,
+            json_schema: {
+              name: opts.schemaName,
+              schema: opts.schema,
+              strict: true,
+            },
+          },
+        }
+      : {}),
   });
-  const result = streamText({
-    model: provider("google/gemini-3.8-flash"),
-    maxRetries: 0,
-    system: opts.system,
-    messages: [{ role: "user", content: opts.user }],
-  });
-  return { result, getRunId: runIdFetch.getRunId };
+  let text = "";
+  let truncated = false;
+  for await (const event of stream) {
+    for (const choice of event.choices) {
+      if (choice.delta.content) text += choice.delta.content;
+      if (choice.finish_reason === "length") truncated = true;
+    }
+  }
+  if (truncated) throw new Error("The model reached its output boundary before finishing.");
+  return text.trim();
 }

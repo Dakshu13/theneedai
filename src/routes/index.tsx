@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -17,13 +18,30 @@ import {
 } from "lucide-react";
 
 import {
+  findCachedEpisode,
   groundQuery,
+  listEpisodes,
   runAgent,
   metaJudge,
+  saveEpisode,
   translateText,
 } from "@/lib/arena.functions";
+import {
+  agentResponseToMarkdown,
+  judgeVerdictToMarkdown,
+  type AgentResponse,
+  type AgentResponses,
+  type Episode,
+  type FactSheet,
+} from "@/lib/arena-schemas";
+
+const episodesQueryOptions = queryOptions({
+  queryKey: ["arena-episodes"],
+  queryFn: () => listEpisodes(),
+});
 
 export const Route = createFileRoute("/")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(episodesQueryOptions),
   head: () => ({
     meta: [
       { title: "theneed.ai — Adversarial Arena" },
@@ -36,8 +54,10 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "Three grounded AI models debate. One Meta-Judge decides. Zero hallucinations, fully grounded in live search.",
+          "Three grounded AI models debate with compact evidence, clickable sources, saved episodes, and one decisive Meta-Judge verdict.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Arena,
@@ -63,17 +83,16 @@ type JudgeState = {
 
 type Turn = {
   id: string;
+  episodeNumber: number | null;
   prompt: string;
   phase: "grounding" | "agents" | "judge" | "done";
-  telemetry: {
-    text: string;
-    sources: { title: string; url: string }[];
-    sourceCount: number;
-  } | null;
+  factSheet: FactSheet;
   critic: AgentState;
   strategist: AgentState;
   visionary: AgentState;
   judge: JudgeState;
+  cached?: boolean;
+  persistenceError?: string;
 };
 
 const LANGS = [
@@ -91,20 +110,50 @@ const EXAMPLES = [
   "Will Apple Vision Pro 2 outsell Meta Quest 4 this year?",
 ];
 
+function savedAgentState(response: AgentResponse | null, factSheet: FactSheet): AgentState {
+  if (!response) {
+    return { status: "error", text: "", error: "This agent did not return a validated answer." };
+  }
+  const markdown = agentResponseToMarkdown(response, factSheet);
+  return { status: "ok", text: markdown, original: markdown };
+}
+
+function episodeToTurn(episode: Episode, cached = false): Turn {
+  const judgeMarkdown = episode.verdict
+    ? judgeVerdictToMarkdown(episode.verdict, episode.factSheet)
+    : "";
+  return {
+    id: episode.id,
+    episodeNumber: episode.episodeNumber,
+    prompt: episode.prompt,
+    phase: "done",
+    factSheet: episode.factSheet,
+    critic: savedAgentState(episode.agentResponses.critic, episode.factSheet),
+    strategist: savedAgentState(episode.agentResponses.strategist, episode.factSheet),
+    visionary: savedAgentState(episode.agentResponses.visionary, episode.factSheet),
+    judge: episode.verdict
+      ? { status: "ok", text: judgeMarkdown, original: judgeMarkdown }
+      : { status: "error", text: "", original: "", error: "No complete verdict was saved." },
+    cached,
+  };
+}
+
 function Arena() {
+  const findCached = useServerFn(findCachedEpisode);
   const ground = useServerFn(groundQuery);
   const agent = useServerFn(runAgent);
   const judge = useServerFn(metaJudge);
+  const save = useServerFn(saveEpisode);
   const translate = useServerFn(translateText);
+  const { data: savedEpisodes } = useSuspenseQuery(episodesQueryOptions);
 
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState<Turn[]>(() => savedEpisodes.map((episode) => episodeToTurn(episode)));
   const composerRef = useRef<HTMLInputElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
 
   const updateTurn = useCallback((id: string, patch: Partial<Turn>) => {
-    setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    setTurns((prev) => prev.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
   }, []);
 
   const run = useCallback(
@@ -115,73 +164,77 @@ function Arena() {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const newTurn: Turn = {
         id,
+        episodeNumber: null,
         prompt: q,
         phase: "grounding",
-        telemetry: null,
+        factSheet: [],
         critic: { status: "running", text: "" },
         strategist: { status: "running", text: "" },
         visionary: { status: "running", text: "" },
         judge: { status: "idle", text: "", original: "" },
       };
-      setTurns((prev) => [...prev, newTurn]);
-
+      setTurns((prev) => [newTurn, ...prev]);
+      const finish = () => {
+        setBusy(false);
+        setTimeout(() => composerRef.current?.focus(), 30);
+      };
       requestAnimationFrame(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+        document.getElementById(`turn-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
 
-      let tele: Awaited<ReturnType<typeof ground>>;
       try {
-        tele = await ground({ data: { prompt: q } });
+        const cached = await findCached({ data: { prompt: q } });
+        if (cached) {
+          setTurns((prev) => prev.map((turn) => (turn.id === id ? episodeToTurn(cached, true) : turn)));
+          finish();
+          return;
+        }
+      } catch (error) {
+        // A cache outage must not block a fresh debate.
+        console.error(error);
+      }
+
+      let factSheet: FactSheet;
+      try {
+        const grounded = await ground({ data: { prompt: q } });
+        factSheet = grounded.factSheet;
+        updateTurn(id, { factSheet, phase: "agents" });
+      } catch (error) {
+        const message = errMsg(error);
         updateTurn(id, {
-          telemetry: {
-            text: tele.telemetry,
-            sources: tele.sources,
-            sourceCount: tele.sourceCount,
-          },
-          phase: "agents",
-        });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : "Grounding failed";
-        updateTurn(id, {
-          critic: { status: "error", text: "", error: msg },
-          strategist: { status: "error", text: "", error: msg },
-          visionary: { status: "error", text: "", error: msg },
+          critic: { status: "error", text: "", error: message },
+          strategist: { status: "error", text: "", error: message },
+          visionary: { status: "error", text: "", error: message },
           phase: "done",
         });
-        setBusy(false);
-        composerRef.current?.focus();
+        finish();
         return;
       }
 
-      const [criticRes, stratRes, visRes] = await Promise.allSettled([
-        agent({ data: { agent: "critic", prompt: q, telemetry: tele.telemetry } }),
-        agent({ data: { agent: "strategist", prompt: q, telemetry: tele.telemetry } }),
-        agent({ data: { agent: "visionary", prompt: q, telemetry: tele.telemetry } }),
+      const [criticResult, strategistResult, visionaryResult] = await Promise.allSettled([
+        agent({ data: { agent: "critic", prompt: q, factSheet } }),
+        agent({ data: { agent: "strategist", prompt: q, factSheet } }),
+        agent({ data: { agent: "visionary", prompt: q, factSheet } }),
       ]);
-
-      const criticText = criticRes.status === "fulfilled" ? criticRes.value.text : null;
-      const stratText = stratRes.status === "fulfilled" ? stratRes.value.text : null;
-      const visText = visRes.status === "fulfilled" ? visRes.value.text : null;
-
+      const responses: AgentResponses = {
+        critic: criticResult.status === "fulfilled" ? criticResult.value.response : null,
+        strategist: strategistResult.status === "fulfilled" ? strategistResult.value.response : null,
+        visionary: visionaryResult.status === "fulfilled" ? visionaryResult.value.response : null,
+      };
+      const stateFor = (response: AgentResponse | null, reason: unknown): AgentState => {
+        if (!response) return { status: "error", text: "", error: errMsg(reason) };
+        const markdown = agentResponseToMarkdown(response, factSheet);
+        return { status: "ok", text: markdown, original: markdown };
+      };
       updateTurn(id, {
-        critic:
-          criticRes.status === "fulfilled"
-            ? { status: "ok", text: criticRes.value.text, original: criticRes.value.text }
-            : { status: "error", text: "", error: errMsg(criticRes.reason) },
-        strategist:
-          stratRes.status === "fulfilled"
-            ? { status: "ok", text: stratRes.value.text, original: stratRes.value.text }
-            : { status: "error", text: "", error: errMsg(stratRes.reason) },
-        visionary:
-          visRes.status === "fulfilled"
-            ? { status: "ok", text: visRes.value.text, original: visRes.value.text }
-            : { status: "error", text: "", error: errMsg(visRes.reason) },
+        critic: stateFor(responses.critic, criticResult.status === "rejected" ? criticResult.reason : null),
+        strategist: stateFor(responses.strategist, strategistResult.status === "rejected" ? strategistResult.reason : null),
+        visionary: stateFor(responses.visionary, visionaryResult.status === "rejected" ? visionaryResult.reason : null),
       });
 
-      if (!criticText && !stratText && !visText) {
+      if (!responses.critic && !responses.strategist && !responses.visionary) {
         updateTurn(id, { phase: "done" });
-        setBusy(false);
-        composerRef.current?.focus();
+        finish();
         return;
       }
 
@@ -189,33 +242,27 @@ function Arena() {
         phase: "judge",
         judge: { status: "running", text: "", original: "" },
       });
-
+      let verdict: Episode["verdict"] = null;
       try {
-        const j = await judge({
-          data: {
-            prompt: q,
-            telemetry: tele.telemetry,
-            critic: criticText,
-            strategist: stratText,
-            visionary: visText,
-          },
-        });
+        const judged = await judge({ data: { prompt: q, factSheet, responses } });
+        verdict = judged.verdict;
+        const markdown = judgeVerdictToMarkdown(verdict, factSheet);
+        updateTurn(id, { judge: { status: "ok", text: markdown, original: markdown } });
+      } catch (error) {
         updateTurn(id, {
-          judge: { status: "ok", text: j.text, original: j.text },
-          phase: "done",
-        });
-      } catch (e) {
-        updateTurn(id, {
-          judge: { status: "error", text: "", original: "", error: errMsg(e) },
-          phase: "done",
+          judge: { status: "error", text: "", original: "", error: errMsg(error) },
         });
       }
-      setBusy(false);
-      // re-focus composer so the user can type another question right away
-      setTimeout(() => composerRef.current?.focus(), 30);
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+
+      try {
+        const saved = await save({ data: { prompt: q, factSheet, responses, verdict } });
+        updateTurn(id, { episodeNumber: saved.episodeNumber, phase: "done" });
+      } catch (error) {
+        updateTurn(id, { phase: "done", persistenceError: errMsg(error) });
+      }
+      finish();
     },
-    [agent, busy, ground, judge, updateTurn],
+    [agent, busy, findCached, ground, judge, save, updateTurn],
   );
 
   const translateAgent = useCallback(
@@ -287,16 +334,14 @@ function Arena() {
 
       <section id="arena" className="relative px-4 pb-40 pt-10 md:px-10">
         <div className="mx-auto max-w-7xl space-y-12">
-          {turns.map((turn, i) => (
+          {turns.map((turn) => (
             <TurnBlock
               key={turn.id}
               turn={turn}
-              index={i + 1}
               onTranslateAgent={(which, lang) => translateAgent(turn.id, which, lang)}
               onTranslateJudge={(lang) => translateJudge(turn.id, lang)}
             />
           ))}
-          <div ref={bottomRef} />
         </div>
       </section>
 
@@ -391,12 +436,10 @@ function Hero() {
 
 function TurnBlock({
   turn,
-  index,
   onTranslateAgent,
   onTranslateJudge,
 }: {
   turn: Turn;
-  index: number;
   onTranslateAgent: (
     which: "critic" | "strategist" | "visionary",
     lang: (typeof LANGS)[number] | null,
@@ -404,18 +447,28 @@ function TurnBlock({
   onTranslateJudge: (lang: (typeof LANGS)[number] | null) => void;
 }) {
   return (
-    <div className="space-y-6">
+    <div id={`turn-${turn.id}`} className="space-y-6 scroll-mt-24">
       {/* User prompt bubble */}
       <div className="flex justify-end">
         <div className="max-w-[85%] rounded-2xl rounded-tr-sm border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 px-5 py-3 text-white shadow-lg md:max-w-[70%]">
           <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--netflix-red)]">
-            Episode {String(index).padStart(2, "0")} · Your Prompt
+            {turn.episodeNumber ? `Episode ${String(turn.episodeNumber).padStart(2, "0")}` : "New Episode"} · Your Prompt
           </p>
           <p className="mt-1 text-base leading-snug">{turn.prompt}</p>
         </div>
       </div>
 
-      <TelemetryBar phase={turn.phase} telemetry={turn.telemetry} />
+      {turn.cached && (
+        <p className="rounded-sm border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-muted-foreground">
+          Saved replay · matched this question without new search or AI calls.
+        </p>
+      )}
+      <TelemetryBar phase={turn.phase} factSheet={turn.factSheet} />
+      {turn.persistenceError && (
+        <p className="rounded-sm border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 px-4 py-2 text-xs text-muted-foreground">
+          {turn.persistenceError}
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <AgentCard

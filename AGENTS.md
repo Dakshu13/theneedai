@@ -9,4 +9,6 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-All LLM calls (arena agents, Meta-Judge, translation) run through the Lovable AI Gateway (`openai/gpt-6-astra` via `src/lib/ai-gateway.server.ts`), not third-party providers like Groq — third-party free-tier keys run out; the gateway uses the project's own managed key. Never send `temperature`, `top_p`, or `max_tokens` to this model (rejected); bound output length in prompts.
+All LLM calls (GPT critic, Claude strategist, Gemini visionary, Meta-Judge, translation) run through `@lovable.dev/ai-gateway` in `src/lib/ai-gateway.server.ts`, not third-party providers like Groq — the managed gateway avoids exhausted third-party free-tier keys. Preserve each selected model's native surface; never send `temperature`, `top_p`, or `max_tokens` to `openai/gpt-6-astra` (rejected).
+
+Saved arena episodes live in Lovable Cloud with anonymous read-only access and privileged server-only writes — public visitors can revisit debates without being able to alter stored verdicts.

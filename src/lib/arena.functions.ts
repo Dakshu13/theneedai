@@ -1,192 +1,346 @@
 import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { astraStream, claudeStream, geminiStream } from "./ai-gateway.server";
+import { astraText, claudeText, geminiText } from "./ai-gateway.server";
+import {
+  agentResponseJsonSchema,
+  agentResponseSchema,
+  agentResponsesSchema,
+  factSheetSchema,
+  judgeVerdictJsonSchema,
+  judgeVerdictSchema,
+  normalizePrompt,
+  parseModelJson,
+  type AgentId,
+  type AgentResponse,
+  type AgentResponses,
+  type Episode,
+  type FactSheet,
+  type JudgeVerdict,
+} from "./arena-schemas";
+import { buildFactSheet, type TelemetryResult } from "./fact-sheet";
+import type { Database, Json } from "@/integrations/supabase/types";
 
-async function tavilySearch(query: string): Promise<{
-  results: Array<{ title: string; url: string; content: string }>;
-  answer: string | null;
-}> {
-  const key = process.env.TAVILY_API_KEY;
-  if (!key) return { results: [], answer: null };
-  const res = await fetch("https://api.tavily.com/search", {
+function publicClient(url: string, key: string) {
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
+          headers.delete("Authorization");
+        }
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+}
+
+function toJson(value: unknown): Json {
+  return JSON.parse(JSON.stringify(value)) as Json;
+}
+
+function episodeFromRow(row: Database["public"]["Tables"]["episodes"]["Row"]): Episode {
+  return {
+    id: row.id,
+    episodeNumber: row.episode_number,
+    normalizedPrompt: row.normalized_prompt,
+    prompt: row.prompt_display,
+    factSheet: factSheetSchema.parse(row.fact_sheet),
+    agentResponses: agentResponsesSchema.parse(row.agent_responses),
+    verdict: judgeVerdictSchema.nullable().parse(row.meta_judge_verdict),
+    consensusMode: row.consensus_mode === "fast_consensus" ? "fast_consensus" : "full_debate",
+    isFeatured: row.is_featured,
+    createdAt: row.created_at,
+  };
+}
+
+async function findEpisode(
+  client: ReturnType<typeof publicClient>,
+  normalizedPrompt: string,
+): Promise<Episode | null> {
+  const { data, error } = await client
+    .from("episodes")
+    .select("*")
+    .eq("normalized_prompt", normalizedPrompt)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? episodeFromRow(data) : null;
+}
+
+function validateAgentEvidence(response: AgentResponse, factSheet: FactSheet): void {
+  for (const claim of response.claims) {
+    const source = factSheet.find((item) => item.source_id === claim.source_id);
+    if (!source || !source.key_facts.some((fact) => fact.includes(claim.evidence_quote))) {
+      throw new Error("A claim did not contain an exact quotation from its cited source.");
+    }
+  }
+}
+
+function validateJudgeEvidence(verdict: JudgeVerdict, factSheet: FactSheet): void {
+  for (const item of verdict.evidence) {
+    if (!factSheet.some((source) => source.source_id === item.source_id)) {
+      throw new Error("The judge cited a source outside the shared fact sheet.");
+    }
+  }
+}
+
+async function tavilySearch(query: string): Promise<TelemetryResult[]> {
+  const key = process.env["TAVILY_API_KEY"];
+  if (!key) return [];
+  const response = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       api_key: key,
       query,
       search_depth: "advanced",
-      include_answer: true,
+      include_answer: false,
       max_results: 7,
       topic: "general",
     }),
   });
-  if (!res.ok) return { results: [], answer: null };
-  const data = (await res.json()) as {
-    answer?: string;
-    results?: Array<{ title: string; url: string; content: string }>;
-  };
-  return { results: data.results ?? [], answer: data.answer ?? null };
+  if (!response.ok) return [];
+  const payload = (await response.json()) as { results?: TelemetryResult[] };
+  return payload.results ?? [];
 }
 
-function formatTelemetry(query: string, payload: {
-  results: Array<{ title: string; url: string; content: string }>;
-  answer: string | null;
-}): string {
-  if (!payload.results.length && !payload.answer) {
-    return `[REAL-TIME GROUNDED TELEMETRY CONTEXT]\nQuery: "${query}"\n(No live search results returned. State this honestly; do NOT invent facts.)`;
-  }
-  const lines: string[] = [
-    `[REAL-TIME GROUNDED TELEMETRY CONTEXT]`,
-    `Live web search performed: "${query}"`,
-    ``,
-  ];
-  if (payload.answer) {
-    lines.push(`**Summary answer:** ${payload.answer}`, ``);
-  }
-  lines.push(`**Verified sources (use these — do not invent beyond them):**`, ``);
-  payload.results.slice(0, 7).forEach((r, i) => {
-    lines.push(
-      `${i + 1}. **${r.title}** — ${r.url}`,
-      `   ${r.content.replace(/\s+/g, " ").slice(0, 420)}`,
-      ``,
-    );
-  });
-  lines.push(
-    `[END TELEMETRY] If a fact (name, number, date, ranking, manager, score) is not present above, you MUST say "not verified in live telemetry" instead of guessing. When you cite a source, render it as a real clickable markdown link in the form [Source Title](https://full-url) using the EXACT URLs above — never bare [1] tags without an accompanying link, and never invent URLs.`,
+/** Load every saved episode in pages, newest episode number first. */
+export const listEpisodes = createServerFn({ method: "GET" }).handler(async () => {
+  const client = publicClient(
+    process.env["SUPABASE_URL"]!,
+    process.env["SUPABASE_PUBLISHABLE_KEY"]!,
   );
-  return lines.join("\n");
-}
+  const episodes: Episode[] = [];
+  for (let from = 0; ; from += 100) {
+    const { data, error } = await client
+      .from("episodes")
+      .select("*")
+      .order("episode_number", { ascending: false })
+      .range(from, from + 99);
+    if (error) {
+      console.error(error);
+      throw new Error("Saved episodes are unavailable right now.");
+    }
+    episodes.push(...data.map(episodeFromRow));
+    if (data.length < 100) break;
+  }
+  return episodes;
+});
 
-/** STEP 1 — Live search grounding (auto-appends current year 2026). */
+/** Cache lookup performs no search or model call. */
+export const findCachedEpisode = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ prompt: z.string().min(1).max(2000) }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const client = publicClient(
+      process.env["SUPABASE_URL"]!,
+      process.env["SUPABASE_PUBLISHABLE_KEY"]!,
+    );
+    try {
+      return await findEpisode(client, normalizePrompt(data.prompt));
+    } catch (error) {
+      console.error(error);
+      throw new Error("The saved-episode cache is unavailable right now.");
+    }
+  });
+
+/** Run one Tavily search and return only the compact shared source fact sheet. */
 export const groundQuery = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({ prompt: z.string().min(1).max(2000) }).parse(input),
   )
   .handler(async ({ data }) => {
-    const year = new Date().getFullYear();
-    const augmented = `${data.prompt} — current verified facts, live stats, active people/managers/leaders, latest results and rankings as of ${year}, June ${year}`;
-    const search = await tavilySearch(augmented);
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const month = now.toLocaleString("en", { month: "long", timeZone: "UTC" });
+    const query = `${data.prompt} — current verified facts, live stats, active people, latest results and rankings as of ${month} ${year}`;
+    const results = await tavilySearch(query);
+    const factSheet = buildFactSheet(results);
     return {
-      query: augmented,
-      telemetry: formatTelemetry(augmented, search),
-      sourceCount: search.results.length,
-      sources: search.results.slice(0, 7).map((r) => ({ title: r.title, url: r.url })),
+      factSheet,
+      sources: factSheet.map((source) => ({
+        sourceId: source.source_id,
+        title: source.source_name,
+        url: source.url,
+      })),
     };
   });
 
-/** STEP 2 — Run a single grounded agent on the AI gateway. Errors propagate; caller uses Promise.allSettled. */
+function agentInstruction(agent: AgentId, factSheet: FactSheet): string {
+  const persona = agent === "critic"
+    ? "The Brutal Critic: dismantle mainstream assumptions using only verified facts."
+    : agent === "strategist"
+      ? "The Lightweight Strategist: give a practical, data-backed roadmap or prediction."
+      : "The Contrarian Visionary: surface second-order effects and underdog scenarios; label speculation as scenario, never fact.";
+  return `You are ${persona} Respond in English with compact JSON only.
+
+Rules:
+- core_pick is one direct sentence.
+- Include at most 5 claims. Each point is at most 25 words.
+- evidence_quote must be copied exactly from a key_facts entry belonging to source_id. Never invent or paraphrase the quotation.
+- If evidence is absent, use an empty claims array and state the limitation in core_pick.
+- critique_of_assumptions is at most 40 words and flags date mismatches or weak evidence.
+- Never invent names, numbers, dates, scores, rankings, streaks, URLs, or sources.
+- Use no markdown, headings, tables, commentary, or code fences.
+
+[SHARED COMPACT FACT SHEET]
+${JSON.stringify(factSheet)}`;
+}
+
+/** Run one independent debater; callers use Promise.allSettled for failure isolation. */
 export const runAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z
-      .object({
-        agent: z.enum(["critic", "strategist", "visionary"]),
-        prompt: z.string().min(1),
-        telemetry: z.string(),
-      })
-      .parse(input),
+    z.object({
+      agent: z.enum(["critic", "strategist", "visionary"]),
+      prompt: z.string().min(1).max(2000),
+      factSheet: factSheetSchema,
+    }).parse(input),
   )
   .handler(async ({ data }) => {
-    const system =
-      data.agent === "critic"
-        ? `You are **The Brutal Critic**. Deliver a thorough, deeply reasoned answer — minimum 5–8 substantive paragraphs (or richly-developed sections), not a skeleton. Anchor every factual claim in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
-
-Hard rules:
-- NEVER fabricate names, numbers, dates, scores, managers, rankings, or streaks. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
-- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
-- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
-- Use plain prose with clear headings (##) and bullet lists where they help. DO NOT use markdown tables unless the user explicitly asked for tabular data — prose and bullets are the default.
-- Be sharp, surgical, and merciless in tone, but always factually anchored. Quote short snippets from the telemetry where useful.
-- Respond in English.
-
-${data.telemetry}`
+    const system = agentInstruction(data.agent, data.factSheet);
+    try {
+      const text = data.agent === "critic"
+        ? await astraText({
+            system,
+            user: data.prompt,
+            effort: "medium",
+            schema: agentResponseJsonSchema,
+            schemaName: "debater_response",
+          })
         : data.agent === "strategist"
-          ? `You are **The Lightweight Strategist**. Deliver a thorough, actionable answer — minimum 5–8 substantive paragraphs or well-developed sections covering context, the strategic read, a concrete roadmap or prediction, risks, and what to watch next. Anchor every claim in [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
-
-Hard rules:
-- NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry".
-- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
-- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
-- Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
-- Be structured, pragmatic, and forward-looking. Respond in English.
-
-${data.telemetry}`
-          : `You are **The Contrarian Visionary**. Deliver a thorough, imaginative answer — minimum 5–8 substantive paragraphs or well-developed sections. Your job is to surface the scenario the other agents will miss: second-order effects, underdog outcomes, and long-horizon shifts — but every factual claim MUST still be anchored in the [REAL-TIME GROUNDED TELEMETRY CONTEXT] below.
-
-Hard rules:
-- NEVER invent stats, names, or outcomes. If a fact is not in the telemetry, write exactly: "not verified in live telemetry". Speculation is allowed only when clearly labelled as a scenario, never as fact.
-- Cite sources INLINE as clickable markdown links: [Source Title](https://full-url) using the exact URLs from the telemetry. Every non-trivial claim needs at least one such link.
-- End with a "**Sources**" section listing every link you cited as a bulleted markdown list with title + URL.
-- Use plain prose with clear headings (##) and bullet lists. DO NOT use markdown tables unless tabular data is genuinely required by the question.
-- Be bold, creative, and future-facing — but never ungrounded. Respond in English.
-
-${data.telemetry}`;
-
-    const text =
-      data.agent === "critic"
-        ? (await astraStream({ system, user: data.prompt, effort: "medium" }).result.text).trim()
-        : data.agent === "strategist"
-          ? (await claudeStream({ system, user: data.prompt }).result.text).trim()
-          : (await geminiStream({ system, user: data.prompt }).result.text).trim();
-    return { agent: data.agent, text };
+          ? await claudeText({ system, user: data.prompt, schema: agentResponseJsonSchema })
+          : await geminiText({
+              system,
+              user: data.prompt,
+              schema: agentResponseJsonSchema,
+              schemaName: "debater_response",
+            });
+      const response = parseModelJson(text, agentResponseSchema);
+      validateAgentEvidence(response, data.factSheet);
+      return { agent: data.agent, response };
+    } catch (error) {
+      console.error(error);
+      throw new Error("Agent signal failed before a validated answer was completed.");
+    }
   });
 
-/** STEP 3 — Meta-Judge synthesis. */
+/** Arbitrate only surviving, validated debater answers. */
 export const metaJudge = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z
-      .object({
-        prompt: z.string(),
-        telemetry: z.string(),
-        critic: z.string().nullable(),
-        strategist: z.string().nullable(),
-        visionary: z.string().nullable(),
-      })
-      .parse(input),
+    z.object({
+      prompt: z.string().min(1).max(2000),
+      factSheet: factSheetSchema,
+      responses: agentResponsesSchema,
+    }).parse(input),
   )
   .handler(async ({ data }) => {
-    const system = `You are **The Supreme Meta-Judge**. Arbitrate between three AI agents using ONLY the live telemetry below. Diplomatic ties or "both have merit" verdicts are BANNED — declare an absolute winner.
+    const survivors = Object.entries(data.responses).filter((entry) => entry[1] !== null);
+    if (!survivors.length) throw new Error("No surviving agent answer can be judged.");
+    const system = `You are The Supreme Meta-Judge. Arbitrate only the supplied surviving agents using only the shared fact sheet. Diplomatic ties are banned.
 
-Output this markdown structure, using prose and bullets (NOT tables unless the underlying question is genuinely tabular):
+Return compact JSON only:
+- winner must be one surviving agent: critic, strategist, or visionary.
+- rationale is decisive, non-neutral, and at most 120 words.
+- evidence has at most 6 verified facts; source_id must exist in the fact sheet.
+- bottom_line has at most 5 bullets exposing unsupported claims, persona drift, or the practical takeaway.
+- Never invent URLs, quotations, facts, or sources. No markdown or code fences.
 
-### 🏆 THE WINNING ANSWER
-One non-neutral sentence naming the winner ("The Brutal Critic", "The Lightweight Strategist", or "The Contrarian Visionary"), followed by 3–5 sentences explaining why their argument was more factually grounded in the live telemetry. No hedging.
-
-### 📊 EVIDENCE FROM LIVE TELEMETRY
-4–8 bullet points. Each bullet states one verified fact from the telemetry, who used it correctly (Critic / Strategist / Visionary / several / none), and links the source inline as [Source Title](https://full-url) using the exact URLs from the telemetry. Use a markdown table here ONLY if the data is inherently tabular; otherwise bullets.
-
-### 🎯 BOTTOM LINE
-3–6 bullet points exposing where either model drifted from its persona, invented unverified facts, or failed to align with real-time reality. Be brutally specific.
-
-### 🔗 Sources
-Bulleted list of every URL you cited, as [Title](url).
-
-Rules: never invent URLs or facts; use only telemetry URLs; every cited claim must be a clickable markdown link.
-
-${data.telemetry}`;
-
-    const user = `USER PROMPT:\n${data.prompt}\n\n---\n\n## Brutal Critic output:\n${data.critic ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\n\n## Lightweight Strategist output:\n${data.strategist ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\n\n## Contrarian Visionary output:\n${data.visionary ?? "(this agent failed — judge based only on the surviving agents and the telemetry)"}\n\n---\nNow render the three required sections exactly.`;
-
-    const { result } = astraStream({ system, user, effort: "medium" });
-    const text = (await result.text).trim();
-    return { text };
+[SHARED COMPACT FACT SHEET]
+${JSON.stringify(data.factSheet)}`;
+    try {
+      const text = await astraText({
+        system,
+        user: `USER PROMPT:\n${data.prompt}\n\nSURVIVING AGENT ANSWERS:\n${JSON.stringify(data.responses)}`,
+        effort: "medium",
+        schema: judgeVerdictJsonSchema,
+        schemaName: "meta_judge_verdict",
+      });
+      const verdict = parseModelJson(text, judgeVerdictSchema);
+      if (!data.responses[verdict.winner]) throw new Error("The judge selected a failed agent.");
+      validateJudgeEvidence(verdict, data.factSheet);
+      return { verdict };
+    } catch (error) {
+      console.error(error);
+      throw new Error("The judge did not return a complete validated verdict.");
+    }
   });
 
-/** STEP 4 — Native deterministic translation via the AI gateway. */
-export const translateText = createServerFn({ method: "POST" })
+/** Persist only schema-validated pipeline output; writes use the service role, never the browser. */
+export const saveEpisode = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z
-      .object({
-        text: z.string().min(1).max(12000),
-        language: z.enum(["Tamil", "Irish Gaeilge", "German", "French", "Simplified Chinese"]),
-      })
-      .parse(input),
+    z.object({
+      prompt: z.string().min(1).max(2000),
+      factSheet: factSheetSchema,
+      responses: agentResponsesSchema.refine(
+        (responses) => Object.values(responses).some(Boolean),
+        "At least one validated answer is required",
+      ),
+      verdict: judgeVerdictSchema.nullable(),
+    }).parse(input),
   )
   .handler(async ({ data }) => {
-    const { result } = astraStream({
-      system: `Translate the following text directly into ${data.language}. Output ONLY the raw processed translation text. Preserve markdown formatting (headings, lists, tables, bold). Do not include any introductory commentary, metadata wrappers, language labels, quotes, or pleasantries.`,
-      user: data.text,
-      effort: "low",
-    });
-    const text = (await result.text).trim();
-    return { text };
+    for (const response of Object.values(data.responses)) {
+      if (response) validateAgentEvidence(response, data.factSheet);
+    }
+    if (data.verdict) {
+      if (!data.responses[data.verdict.winner]) throw new Error("The verdict names a failed agent.");
+      validateJudgeEvidence(data.verdict, data.factSheet);
+    }
+
+    const client = publicClient(
+      process.env["SUPABASE_URL"]!,
+      process.env["SUPABASE_PUBLISHABLE_KEY"]!,
+    );
+    const normalizedPrompt = normalizePrompt(data.prompt);
+    const cached = await findEpisode(client, normalizedPrompt);
+    if (cached) return cached;
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: inserted, error } = await supabaseAdmin
+      .from("episodes")
+      .insert({
+        normalized_prompt: normalizedPrompt,
+        prompt_display: data.prompt.trim(),
+        fact_sheet: toJson(data.factSheet),
+        agent_responses: toJson(data.responses),
+        meta_judge_verdict: toJson(data.verdict),
+        consensus_mode: "full_debate",
+      })
+      .select("*")
+      .single();
+
+    if (error?.code === "23505") {
+      const concurrent = await findEpisode(client, normalizedPrompt);
+      if (concurrent) return concurrent;
+    }
+    if (error) {
+      console.error(error);
+      throw new Error("The debate finished but could not be saved.");
+    }
+    return episodeFromRow(inserted);
+  });
+
+/** Translate the rendered compact answer while preserving markdown and links. */
+export const translateText = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      text: z.string().min(1).max(12000),
+      language: z.enum(["Tamil", "Irish Gaeilge", "German", "French", "Simplified Chinese"]),
+    }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const text = await astraText({
+        system: `Translate the following text directly into ${data.language}. Output ONLY the raw translation. Preserve markdown formatting, links, headings, lists, bold, source IDs, and quotations. No commentary, metadata, labels, or pleasantries.`,
+        user: data.text,
+        effort: "low",
+      });
+      return { text };
+    } catch (error) {
+      console.error(error);
+      throw new Error("Translation is unavailable right now.");
+    }
   });
