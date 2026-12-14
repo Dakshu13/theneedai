@@ -330,10 +330,18 @@ function Arena() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <NetflixNav />
-      {!hasTurns && <Hero />}
+      <Hero />
+      <ProblemStrip />
+      <HowItWorks />
+      <ComparisonTable />
 
-      <section id="arena" className="relative px-4 pb-40 pt-10 md:px-10">
-        <div className="mx-auto max-w-7xl space-y-12">
+      <section id="episodes" className="relative scroll-mt-20 border-t border-white/5 px-4 pb-40 pt-16 md:px-10">
+        <div id="arena" className="mx-auto max-w-7xl space-y-12">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">Episode archive</p>
+            <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">Verified Episodes</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Every saved debate, with full agent arguments and source receipts. Ask a new question in the chat below.</p>
+          </div>
           {turns.map((turn) => (
             <TurnBlock
               key={turn.id}
@@ -345,12 +353,8 @@ function Arena() {
         </div>
       </section>
 
-      {!hasTurns && (
-        <>
-          <FounderSection />
-          <VisionSection />
-        </>
-      )}
+      <FounderSection />
+      <VisionSection />
       <Footer />
 
       {/* Sticky chat composer */}
@@ -411,24 +415,128 @@ function Hero() {
   return (
     <section id="top" className="hero-vignette relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(229,9,20,0.18),transparent_40%)]" />
-      <div className="relative mx-auto max-w-5xl px-4 py-16 md:py-24 text-center">
-        <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium tracking-widest text-muted-foreground uppercase">
+      <div className="relative mx-auto max-w-5xl px-4 py-16 text-center md:py-24">
+        <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
           <span className="h-2 w-2 animate-pulse-red rounded-full bg-[var(--netflix-red)]" />
-          Now Streaming · Live AI Arena · Season 2026
+          Debatable AI · Multi-Agent Verification Engine
         </div>
-        <h1 className="font-display text-5xl leading-[0.95] tracking-wider text-white md:text-7xl lg:text-8xl">
-          THREE MODELS.
-          <br />
-          <span className="text-[var(--netflix-red)]">ONE BRUTAL TRUTH.</span>
+        <h1 className="font-display text-5xl leading-[0.95] tracking-wider text-white md:text-7xl">
+          Stop trusting one AI with <span className="text-[var(--netflix-red)]">decisions that matter.</span>
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-base text-muted-foreground md:text-lg">
-          Ask anything in the chat below. We ground it in live web telemetry, pit{" "}
-          <span className="text-white">GPT-6 Astra</span>,{" "}
-          <span className="text-white">Claude Sonnet 5</span> and{" "}
-          <span className="text-white">Gemini 3.8 Flash</span> against each other, then a
-          Meta-Judge declares the winner.{" "}
-          <span className="text-[var(--netflix-red)]">Zero hallucinations. No diplomatic ties.</span>
+        <p className="mx-auto mt-6 max-w-3xl text-base text-muted-foreground md:text-lg">
+          Single LLMs hide hallucinations behind a confident tone. The Need AI puts three competing agents on
+          trial with live telemetry—and uses a Supreme Meta-Judge to audit every claim against primary sources
+          before you see an answer.
         </p>
+        <div className="mt-8 flex flex-col items-center gap-3">
+          <a
+            href="#episodes"
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById("episodes")?.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="rounded-sm bg-netflix bg-netflix-hover px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white"
+          >
+            <Play className="mr-2 inline h-4 w-4 fill-white" />
+            Explore Verified Episodes (Free)
+          </a>
+          <p className="text-xs text-muted-foreground">
+            No sign-up required · Inspect full agent debates &amp; live source receipts
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LandingHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <div className="mb-10 text-center">
+      <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">{eyebrow}</p>
+      <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">{title}</h2>
+    </div>
+  );
+}
+
+function ProblemStrip() {
+  const cards = [
+    ["Confident Hallucinations", 'Single chatbots smooth over missing facts and blend conflicting dates into a false "live" narrative—without warning you.'],
+    ["Unchecked Model Bias", "Every frontier model carries its own alignment quirks, tone bias, or ecosystem preferences that skew your answer."],
+    ["Black-Box Summaries", "Standard AI tools summarize web links without showing which claims actually survived source verification."],
+  ];
+  return (
+    <section className="border-t border-white/5 px-4 py-20 md:px-10">
+      <div className="mx-auto max-w-6xl">
+        <LandingHeading eyebrow="Why Single-LLM Chatbots Fail You" title="One model = one set of blind spots." />
+        <div className="grid gap-4 md:grid-cols-3">
+          {cards.map(([t, d]) => (
+            <div key={t} className="rounded-sm border border-white/10 bg-white/[0.03] p-6">
+              <h3 className="text-lg font-semibold text-white">{t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{d}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HowItWorks() {
+  const steps = [
+    ["01", "Shared Live Telemetry", "We inject the exact same verified web excerpts and timestamps into three distinct AI personas—The Brutal Critic, The Strategist, and The Visionary."],
+    ["02", "Adversarial Cross-Examination", "Instead of agreeing politely, the agents challenge each other's assumptions, exposing chronology mismatches, weak evidence, and unsupported leaps."],
+    ["03", "The Supreme Meta-Judge Verdict", "Our arbitration layer scores every claim strictly against the raw source excerpts—flagging Source Attribution Inflation and Chronology Failures while tagging every winning point to its primary URL."],
+  ];
+  return (
+    <section className="border-t border-white/5 bg-[#0a0a0a] px-4 py-20 md:px-10">
+      <div className="mx-auto max-w-6xl">
+        <LandingHeading eyebrow="From Monologue to Cross-Examination" title="Three agents argue. One Meta-Judge audits. You get receipts." />
+        <div className="grid gap-4 md:grid-cols-3">
+          {steps.map(([n, t, d]) => (
+            <div key={n} className="relative rounded-sm border border-white/10 bg-white/[0.03] p-6">
+              <p className="font-display text-5xl tracking-wider text-[var(--netflix-red)]">{n}</p>
+              <h3 className="mt-2 text-lg font-semibold text-white">{t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{d}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ComparisonTable() {
+  const rows = [
+    ["Output Style", "Single confident monologue", "3-agent debate + Supreme Meta-Judge verdict"],
+    ["Conflicting Dates", "Silently blended together", "Explicitly flagged as Chronology Failures"],
+    ["Unsupported Claims", "Passed off as fact", "Penalized & stripped before final verdict"],
+    ["Source Verification", "Generic link list at the bottom", "Claim-level badges tied to exact excerpts"],
+    ["Your Workflow", "Copy, paste, and hope it's right", "Audit the winning argument in 10 seconds"],
+  ];
+  return (
+    <section className="border-t border-white/5 px-4 py-20 md:px-10">
+      <div className="mx-auto max-w-5xl">
+        <LandingHeading eyebrow="Side by side" title="The Need AI vs. Standard Chatbots" />
+        <div className="overflow-x-auto rounded-sm border border-white/10">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-white/10 text-xs uppercase tracking-wider">
+                <th className="p-4 font-semibold text-muted-foreground">What You Get</th>
+                <th className="p-4 font-semibold text-muted-foreground">Standard Single-LLM Chatbot</th>
+                <th className="bg-[var(--netflix-red)]/10 p-4 font-semibold text-white">The Need AI (Debatable AI)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([a, b, c]) => (
+                <tr key={a} className="border-b border-white/5 last:border-0">
+                  <td className="p-4 font-medium text-white">{a}</td>
+                  <td className="p-4 text-muted-foreground">{b}</td>
+                  <td className="bg-[var(--netflix-red)]/10 p-4 text-white">{c}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );
@@ -915,17 +1023,30 @@ function FounderSection() {
         </div>
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">
-            Meet the Founder
+            About the Builder
           </p>
           <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">
             Dakshina Moorthy Ramesh
           </h2>
-          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-            Data Analyst and <span className="text-white">MSc in Computing (AI &amp; NLP) graduate from Dublin City University</span>,
-            awarded a €5,900 Academic Excellence Scholarship. He turns messy, multi-system data into
-            dashboards and models that senior teams can trust — and he plays division cricket for{" "}
-            <span className="text-white">Lucan Cricket Club</span> on weekends.
+          <p className="mt-2 text-sm font-medium text-white/80">
+            Analyst - Data Processing and Data Digitization at IMSCAN (Ireland) Limited | MSc AI &amp; NLP (DCU) | Stamp 1G
           </p>
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+            Working with strict data-quality standards in Irish healthcare analytics and researching multilingual NLP
+            for low-resource languages at Dublin City University (DCU, €5,900 Academic Excellence Scholarship
+            recipient) taught me two things: confident output is not the same as verified truth, and free-tier API
+            rate limits quickly expose inefficient pipelines. I built The Need AI to put competing LLM agents and live
+            telemetry under a Supreme Meta-Judge—catching chronology failures, inflated source claims, and unsupported
+            leaps—while optimizing token compression and cached episodes so anyone can inspect the receipts.
+          </p>
+          <a
+            href="https://www.linkedin.com/in/dakshina-moorthy-ramesh-22651221a"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-5 inline-flex items-center gap-2 rounded-sm border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:border-[var(--netflix-red)]"
+          >
+            Connect on LinkedIn ↗
+          </a>
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
             {[
               ["30%", "fewer cross-system data errors in hospital data at IMSCAN"],
