@@ -689,11 +689,14 @@ function SectionHeading({
 
 function TelemetryBar({
   phase,
-  telemetry,
+  factSheet,
 }: {
   phase: string;
-  telemetry: { sources: { title: string; url: string }[]; sourceCount: number } | null;
+  factSheet: { source_name: string; url: string }[];
 }) {
+  const telemetry = factSheet.length
+    ? { sourceCount: factSheet.length, sources: factSheet.map((s) => ({ title: s.source_name, url: s.url })) }
+    : null;
   const grounding = phase === "grounding";
   return (
     <div className="rounded-sm border border-white/10 bg-white/[0.03] p-4">

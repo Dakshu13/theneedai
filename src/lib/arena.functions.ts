@@ -18,6 +18,7 @@ import {
   type FactSheet,
   type JudgeVerdict,
 } from "./arena-schemas";
+import { consumeDebateQuota } from "./usage-limit.server";
 import { buildFactSheet, type TelemetryResult } from "./fact-sheet";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -37,8 +38,8 @@ function publicClient(url: string, key: string) {
   });
 }
 
-function toJson(value: unknown): Json {
-  return JSON.parse(JSON.stringify(value)) as Json;
+function toJson(value: unknown): NonNullable<Json> {
+  return JSON.parse(JSON.stringify(value ?? null)) as NonNullable<Json>;
 }
 
 function episodeFromRow(row: Database["public"]["Tables"]["episodes"]["Row"]): Episode {
@@ -153,6 +154,9 @@ export const groundQuery = createServerFn({ method: "POST" })
     z.object({ prompt: z.string().min(1).max(2000) }).parse(input),
   )
   .handler(async ({ data }) => {
+    if (!(await consumeDebateQuota())) {
+      throw new Error("Daily question limit reached. Please come back tomorrow — saved episodes stay available.");
+    }
     const now = new Date();
     const year = now.getUTCFullYear();
     const month = now.toLocaleString("en", { month: "long", timeZone: "UTC" });
@@ -306,7 +310,7 @@ export const saveEpisode = createServerFn({ method: "POST" })
         prompt_display: data.prompt.trim(),
         fact_sheet: toJson(data.factSheet),
         agent_responses: toJson(data.responses),
-        meta_judge_verdict: toJson(data.verdict),
+        meta_judge_verdict: data.verdict ? toJson(data.verdict) : null,
         consensus_mode: "full_debate",
       })
       .select("*")

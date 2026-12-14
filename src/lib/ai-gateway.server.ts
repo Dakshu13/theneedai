@@ -36,7 +36,7 @@ export async function astraText(
   let text = "";
   for await (const event of stream) {
     if (event.type === "response.output_text.delta") text += event.delta;
-    if (event.type === "response.incomplete" || event.type === "response.failed") {
+    if ((event.type as string) === "response.incomplete" || (event.type as string) === "response.failed") {
       throw new Error("The model ended before completing its response.");
     }
   }
