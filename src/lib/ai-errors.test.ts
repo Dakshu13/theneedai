@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { NetworkError, PaymentRequiredError, PermissionDeniedError, RateLimitError } from "@lovable.dev/ai-gateway";
+import { OpenRouterError } from "./openrouter.server";
 import { aiFailureMessage } from "./ai-errors.server";
 
 describe("AI failure recovery", () => {
-  it("identifies exhausted credits without calling them a rate limit", () => {
-    const message = aiFailureMessage(new PaymentRequiredError("private provider detail"), "fallback");
-    expect(message).toContain("site owner needs to add AI credits");
+  it("distinguishes an OpenRouter key restriction from a free-model rate limit", () => {
+    const message = aiFailureMessage(new OpenRouterError("payment", "private provider detail", 402), "fallback");
+    expect(message).toContain("review the OpenRouter key settings");
     expect(message).toContain("Saved episodes remain available");
     expect(message).not.toContain("private provider detail");
   });
   it("requires owner recovery for an access denial", () => {
-    expect(aiFailureMessage(new PermissionDeniedError("private"), "fallback")).toContain("review AI access settings");
+    expect(aiFailureMessage(new OpenRouterError("permission", "private", 403), "fallback")).toContain("review model access");
   });
-  it("does not promise an automatic retry after rate limiting", () => {
-    expect(aiFailureMessage(new RateLimitError("private"), "fallback")).toContain("no automatic retry");
+  it("does not promise an automatic retry after free-model rate limiting", () => {
+    const message = aiFailureMessage(new OpenRouterError("rate_limited", "private", 429), "fallback");
+    expect(message).toContain("free-model request limit");
+    expect(message).toContain("no automatic retry");
   });
   it("warns that ambiguous requests may already have started", () => {
-    expect(aiFailureMessage(new NetworkError("private", { outcome: "unknown" }), "fallback")).toContain("may already have started");
+    expect(aiFailureMessage(new OpenRouterError("network", "private"), "fallback")).toContain("may already have started");
   });
   it("treats validation errors as application failures", () => {
     expect(aiFailureMessage(new Error("private"), "Validation failed.")).toBe("Validation failed.");

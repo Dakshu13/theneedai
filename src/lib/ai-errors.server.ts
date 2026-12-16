@@ -1,24 +1,30 @@
-import { GatewayError } from "@lovable.dev/ai-gateway";
+import { OpenRouterError } from "./openrouter.server";
 
 /** Safe recovery instructions; never expose provider payloads or credentials. */
 export function aiFailureMessage(error: unknown, fallback: string): string {
-  if (!(error instanceof GatewayError)) return fallback;
+  if (!(error instanceof OpenRouterError)) return fallback;
   switch (error.code) {
-    case "payment_required":
-      return "AI credits are unavailable. The site owner needs to add AI credits before new answers can run. Saved episodes remain available.";
-    case "permission_denied":
-      return "This model is blocked by an AI access policy. The site owner needs to review AI access settings before trying again.";
-    case "authentication_error":
-    case "configuration_error":
-      return "The AI connection needs attention from the site owner. Saved episodes remain available.";
+    case "payment":
+      return "OpenRouter rejected the request because of a key or account restriction. The selected models are free, but the site owner needs to review the OpenRouter key settings. Saved episodes remain available.";
+    case "permission":
+      return "OpenRouter blocked this model or request. The site owner needs to review model access and privacy settings before trying again.";
+    case "authentication":
+    case "configuration":
+      return "The OpenRouter connection needs attention from the site owner. Saved episodes remain available.";
+    case "not_found":
+      return "This free model is no longer available through OpenRouter. The site owner needs to select a replacement; saved episodes remain available.";
+    case "invalid_request":
+      return "The free model rejected the request format. The site owner needs to review its model configuration; no automatic retry is running.";
     case "rate_limited":
-      return "The AI service is temporarily busy. Please wait before submitting another question; no automatic retry is running.";
-    case "network_error":
+      return "OpenRouter's free-model request limit has been reached. Please wait before submitting another question; no automatic retry is running.";
     case "timeout":
-    case "operation_failed":
-      return "The AI request could not be confirmed as complete. It may already have started; no automatic retry is running.";
-    case "cancelled":
-      return "The AI request was cancelled. No automatic retry is running.";
+    case "network":
+      return "The OpenRouter request could not be confirmed as complete. It may already have started; no automatic retry is running.";
+    case "truncated":
+      return "The model stopped before completing a validated answer. No automatic retry is running.";
+    case "provider":
+    case "invalid_response":
+      return fallback;
     default:
       return fallback;
   }
