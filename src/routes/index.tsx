@@ -991,16 +991,15 @@ function FailureState({ message }: { message: string }) {
       <AlertTriangle className="h-7 w-7 text-[var(--netflix-red)]" />
       <div>
         <p className="font-display text-lg tracking-wider text-white">
-          ⚡ Re-tuning Agent Signal…
+          Agent unavailable
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          This agent's stream failed (rate limit, token boundary, or API error).
-          The surviving agent will still reach the Meta-Judge.
+          Only agents that complete validated answers can reach the Meta-Judge.
         </p>
         {message && (
-          <code className="mt-3 inline-block max-w-full truncate rounded bg-black/40 px-2 py-1 text-[10px] text-muted-foreground">
-            {message.slice(0, 120)}
-          </code>
+          <p role="alert" className="mt-3 max-w-full text-sm leading-relaxed text-muted-foreground">
+            {message}
+          </p>
         )}
       </div>
     </div>

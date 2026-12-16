@@ -13,3 +13,5 @@ All LLM calls (GPT critic, Claude strategist, Gemini visionary, Meta-Judge, tran
 
 Saved arena episodes live in Lovable Cloud with anonymous read-only access and privileged server-only writes — public visitors can revisit debates without being able to alter stored verdicts.
 - Visitor limit lives in src/lib/usage-limit.server.ts, checked in groundQuery so cached replays stay free; fails open on logging errors.
+
+- Map Gateway failures through `ai-errors.server.ts` for agents, judging, and translation so visitors receive safe recovery guidance; never automatically replay credit refusals or unknown outcomes.

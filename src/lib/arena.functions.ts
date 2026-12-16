@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { astraText, claudeText, geminiText } from "./ai-gateway.server";
+import { aiFailureMessage } from "./ai-errors.server";
 import {
   agentResponseJsonSchema,
   agentResponseSchema,
@@ -227,7 +228,7 @@ export const runAgent = createServerFn({ method: "POST" })
       return { agent: data.agent, response };
     } catch (error) {
       console.error(error);
-      throw new Error("Agent signal failed before a validated answer was completed.");
+      throw new Error(aiFailureMessage(error, "This agent could not complete a validated answer. No automatic retry is running."));
     }
   });
 
@@ -268,7 +269,7 @@ ${JSON.stringify(data.factSheet)}`;
       return { verdict };
     } catch (error) {
       console.error(error);
-      throw new Error("The judge did not return a complete validated verdict.");
+      throw new Error(aiFailureMessage(error, "The judge did not return a complete validated verdict."));
     }
   });
 
@@ -345,6 +346,6 @@ export const translateText = createServerFn({ method: "POST" })
       return { text };
     } catch (error) {
       console.error(error);
-      throw new Error("Translation is unavailable right now.");
+      throw new Error(aiFailureMessage(error, "Translation is unavailable right now."));
     }
   });
