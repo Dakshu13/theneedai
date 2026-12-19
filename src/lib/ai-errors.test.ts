@@ -14,7 +14,7 @@ describe("AI failure recovery", () => {
   });
   it("does not promise an automatic retry after free-model rate limiting", () => {
     const message = aiFailureMessage(new OpenRouterError("rate_limited", "private", 429), "fallback");
-    expect(message).toContain("free-model request limit");
+    expect(message).toContain("free-model service is busy or a request allowance");
     expect(message).toContain("no automatic retry");
   });
   it("warns that ambiguous requests may already have started", () => {

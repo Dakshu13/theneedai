@@ -1,8 +1,8 @@
 # Arena roadmap
 - [x] Diagnose the December 16 all-agent failure: AI credit payment refusal confirmed in published logs.
 - [x] Verify safe credit-recovery messages on all three cards without sending more paid requests (browser simulation and 14 passing tests).
-- [ ] Verify a new live generation after the owner restores AI credits; blocked by the confirmed payment refusal.
-- [x] Add independent GPT, Claude, and Gemini answers with shared Tavily grounding.
+- [ ] Verify a fresh debate using the connected OpenRouter free models.
+- [x] Switch three agents, judge, and translations to explicit OpenRouter free models with shared Tavily grounding.
 - [x] Judge only successful answers and preserve chat and translation controls.
 - [x] Test model selection, failure isolation, and the live arena flow.
 - [ ] Persist episodes and reload them across refreshes and devices.

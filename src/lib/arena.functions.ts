@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { astraText, claudeText, geminiText } from "./ai-gateway.server";
+import { openRouterText } from "./openrouter.server";
+import { AGENT_MODELS, JUDGE_MODEL, TRANSLATION_MODEL } from "./arena-models";
 import { aiFailureMessage } from "./ai-errors.server";
 import {
   agentResponseJsonSchema,
@@ -207,22 +208,15 @@ export const runAgent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const system = agentInstruction(data.agent, data.factSheet);
     try {
-      const text = data.agent === "critic"
-        ? await astraText({
-            system,
-            user: data.prompt,
-            effort: "medium",
-            schema: agentResponseJsonSchema,
-            schemaName: "debater_response",
-          })
-        : data.agent === "strategist"
-          ? await claudeText({ system, user: data.prompt, schema: agentResponseJsonSchema })
-          : await geminiText({
-              system,
-              user: data.prompt,
-              schema: agentResponseJsonSchema,
-              schemaName: "debater_response",
-            });
+      const text = await openRouterText({
+        model: AGENT_MODELS[data.agent],
+        system,
+        user: data.prompt,
+        schema: agentResponseJsonSchema,
+        schemaName: "debater_response",
+        maxTokens: 8000,
+        ...(data.agent === "strategist" ? { reasoningEffort: "low" as const } : {}),
+      });
       const response = parseModelJson(text, agentResponseSchema);
       validateAgentEvidence(response, data.factSheet);
       return { agent: data.agent, response };
@@ -256,10 +250,12 @@ Return compact JSON only:
 [SHARED COMPACT FACT SHEET]
 ${JSON.stringify(data.factSheet)}`;
     try {
-      const text = await astraText({
+      const text = await openRouterText({
         system,
         user: `USER PROMPT:\n${data.prompt}\n\nSURVIVING AGENT ANSWERS:\n${JSON.stringify(data.responses)}`,
-        effort: "medium",
+        model: JUDGE_MODEL,
+        maxTokens: 10000,
+        reasoningEffort: "low",
         schema: judgeVerdictJsonSchema,
         schemaName: "meta_judge_verdict",
       });
@@ -338,10 +334,11 @@ export const translateText = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     try {
-      const text = await astraText({
+      const text = await openRouterText({
         system: `Translate the following text directly into ${data.language}. Output ONLY the raw translation. Preserve markdown formatting, links, headings, lists, bold, source IDs, and quotations. No commentary, metadata, labels, or pleasantries.`,
         user: data.text,
-        effort: "low",
+        model: TRANSLATION_MODEL,
+        maxTokens: 6000,
       });
       return { text };
     } catch (error) {

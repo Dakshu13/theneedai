@@ -19,6 +19,18 @@ describe("OpenRouter free-model configuration", () => {
     expect(ids.every((id) => id.endsWith(":free"))).toBe(true);
   });
 
+  it("refuses a paid model before sending any request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(openRouterText({
+      model: { ...AGENT_MODELS.critic, id: "nvidia/nemotron-paid" },
+      system: "Answer.",
+      user: "Question",
+      maxTokens: 1000,
+    })).rejects.toMatchObject({ code: "configuration" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("uses the secure connection and strict JSON for a supporting model", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "test-gateway-key");
     vi.stubEnv("UDC_OPENROUTER_2_API_KEY", "test-connection-key");
@@ -80,5 +92,19 @@ describe("OpenRouter free-model configuration", () => {
     });
     await expect(request).rejects.toMatchObject({ code: "rate_limited", status: 429 });
     consoleMock.mockRestore();
+  });
+
+  it("rejects truncated responses instead of returning partial answers", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-gateway-key");
+    vi.stubEnv("UDC_OPENROUTER_2_API_KEY", "test-connection-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: "partial" }, finish_reason: "length" }],
+    }), { status: 200 })));
+    await expect(openRouterText({
+      model: AGENT_MODELS.critic,
+      system: "Answer.",
+      user: "Question",
+      maxTokens: 1000,
+    })).rejects.toMatchObject({ code: "truncated" });
   });
 });

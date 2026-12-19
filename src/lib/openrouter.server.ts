@@ -63,6 +63,9 @@ function contentText(content: unknown): string {
 
 /** One complete OpenRouter chat response; explicit free model IDs prevent paid routing. */
 export async function openRouterText(opts: StructuredCall): Promise<string> {
+  if (!opts.model.id.endsWith(":free")) {
+    throw new OpenRouterError("configuration", "Only explicit free model variants are permitted.");
+  }
   const gatewayKey = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["UDC_OPENROUTER_2_API_KEY"];
   if (!gatewayKey || !connectionKey) {
@@ -111,8 +114,9 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
   }
 
   if (!response.ok) {
-    const errorBody = await response.text();
-    console.error(`OpenRouter request failed [${response.status}]: ${errorBody}`);
+    // Provider bodies may echo request content or credentials; log only safe metadata.
+    await response.text();
+    console.error(`OpenRouter request failed [${response.status}] for ${opts.model.id}`);
     throw new OpenRouterError(
       errorCodeForStatus(response.status),
       "OpenRouter rejected the request.",
@@ -125,11 +129,16 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
       message?: { content?: unknown };
       finish_reason?: string;
     }>;
-    error?: { message?: string };
+    error?: { code?: number | string; message?: string };
   };
   if (payload.error) {
-    console.error(`OpenRouter returned an error: ${payload.error.message ?? "Unknown provider error"}`);
-    throw new OpenRouterError("provider", "OpenRouter returned an unsuccessful response.");
+    console.error(`OpenRouter returned an unsuccessful response for ${opts.model.id}`);
+    const status = Number(payload.error.code);
+    throw new OpenRouterError(
+      Number.isFinite(status) && status >= 400 ? errorCodeForStatus(status) : "provider",
+      "OpenRouter returned an unsuccessful response.",
+      Number.isFinite(status) && status >= 400 ? status : undefined,
+    );
   }
   const choice = payload.choices?.[0];
   if (choice?.finish_reason === "length") {

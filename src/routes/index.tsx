@@ -26,6 +26,7 @@ import {
   saveEpisode,
   translateText,
 } from "@/lib/arena.functions";
+import { AGENT_MODELS } from "@/lib/arena-models";
 import {
   agentResponseToMarkdown,
   judgeVerdictToMarkdown,
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A 3-model adversarial arena powered by Lovable AI and live web telemetry. GPT-6 Astra, Claude Sonnet 5 and Gemini 3.8 Flash debate grounded facts in real-time, then a Meta-Judge declares the winner.",
+          "A 3-model adversarial arena powered by OpenRouter free models and live web telemetry. Nemotron, GLM and Gemma debate grounded facts, then a Meta-Judge declares the winner.",
       },
       { property: "og:title", content: "theneed.ai — Adversarial AI Arena" },
       {
@@ -582,7 +583,7 @@ function TurnBlock({
         <AgentCard
           role="critic"
           title="The Brutal Critic"
-          modelLabel="GPT-6 Astra"
+          modelLabel={turn.cached ? "Archived answer" : AGENT_MODELS.critic.label}
           tagline="Deep reasoning · dismantles assumptions with live data"
           state={turn.critic}
           onTranslate={(l) => onTranslateAgent("critic", l)}
@@ -590,7 +591,7 @@ function TurnBlock({
         <AgentCard
           role="strategist"
           title="The Lightweight Strategist"
-          modelLabel="Claude Sonnet 5"
+          modelLabel={turn.cached ? "Archived answer" : AGENT_MODELS.strategist.label}
           tagline="Pragmatic, data-backed roadmaps and predictions"
           state={turn.strategist}
           onTranslate={(l) => onTranslateAgent("strategist", l)}
@@ -598,7 +599,7 @@ function TurnBlock({
         <AgentCard
           role="visionary"
           title="The Contrarian Visionary"
-          modelLabel="Gemini 3.8 Flash"
+          modelLabel={turn.cached ? "Archived answer" : AGENT_MODELS.visionary.label}
           tagline="Second-order effects and underdog scenarios"
           state={turn.visionary}
           onTranslate={(l) => onTranslateAgent("visionary", l)}
@@ -903,7 +904,7 @@ function AgentCard({
             {modelLabel}
           </code>
           <p className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
-            via Lovable AI
+            {modelLabel === "Archived answer" ? "Saved replay" : "OpenRouter · Free"}
           </p>
         </div>
       </div>
@@ -1143,7 +1144,7 @@ function Footer() {
     <footer className="border-t border-white/5 bg-black px-4 py-10 text-center text-xs text-muted-foreground">
       <p>
         <Sparkles className="mr-1 inline h-3 w-3 text-[var(--netflix-red)]" />
-        theneed.ai — adversarial AI arena · powered by Lovable AI + Tavily live telemetry · © 2026
+        theneed.ai — adversarial AI arena · powered by OpenRouter free models + Tavily live telemetry · © 2026
       </p>
     </footer>
   );
