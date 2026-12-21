@@ -14,16 +14,16 @@ export const AGENT_MODELS: Record<AgentId, ArenaModel> = {
     structuredOutputs: true,
   },
   strategist: {
-    id: "z-ai/glm-5.3:free",
-    label: "GLM 5.3",
+    id: "liquid/lfm-3-1.7b:free",
+    label: "Liquid LFM3 1.7B",
     structuredOutputs: true,
   },
   visionary: {
-    id: "google/gemma-4-31b-it:free",
-    label: "Gemma 4 31B",
+    id: "recursive/flint-v1.1:free",
+    label: "Recursive Flint 1.1",
     structuredOutputs: false,
   },
 };
 
-export const JUDGE_MODEL = AGENT_MODELS.strategist;
-export const TRANSLATION_MODEL = AGENT_MODELS.visionary;
+export const JUDGE_MODEL = AGENT_MODELS.critic;
+export const TRANSLATION_MODEL = AGENT_MODELS.strategist;

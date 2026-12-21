@@ -49,7 +49,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A 3-model adversarial arena powered by OpenRouter free models and live web telemetry. Nemotron, GLM and Gemma debate grounded facts, then a Meta-Judge declares the winner.",
+          "A 3-model adversarial arena powered by OpenRouter free models and live web telemetry. Nemotron, Liquid LFM3 and Recursive Flint debate grounded facts, then a Meta-Judge declares the winner.",
       },
       { property: "og:title", content: "theneed.ai — Adversarial AI Arena" },
       {
@@ -150,7 +150,7 @@ function Arena() {
 
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>(() => savedEpisodes.map((episode) => episodeToTurn(episode)));
+  const [turns, setTurns] = useState<Turn[]>(() => savedEpisodes.map((episode) => episodeToTurn(episode, true)));
   const composerRef = useRef<HTMLInputElement>(null);
 
   const updateTurn = useCallback((id: string, patch: Partial<Turn>) => {

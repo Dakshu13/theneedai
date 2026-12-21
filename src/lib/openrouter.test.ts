@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AGENT_MODELS } from "./arena-models";
+import { AGENT_MODELS, JUDGE_MODEL, TRANSLATION_MODEL } from "./arena-models";
 import { OpenRouterError, openRouterText } from "./openrouter.server";
 import { agentResponseJsonSchema } from "./arena-schemas";
 
@@ -16,7 +16,13 @@ describe("OpenRouter free-model configuration", () => {
   it("uses three distinct, explicit free variants", () => {
     const ids = Object.values(AGENT_MODELS).map((model) => model.id);
     expect(new Set(ids).size).toBe(3);
+    expect(new Set(ids.map((id) => id.split("/")[0])).size).toBe(3);
     expect(ids.every((id) => id.endsWith(":free"))).toBe(true);
+  });
+
+  it("keeps judging and translations on free variants too", () => {
+    expect(JUDGE_MODEL.id.endsWith(":free")).toBe(true);
+    expect(TRANSLATION_MODEL.id.endsWith(":free")).toBe(true);
   });
 
   it("refuses a paid model before sending any request", async () => {
@@ -106,5 +112,20 @@ describe("OpenRouter free-model configuration", () => {
       user: "Question",
       maxTokens: 1000,
     })).rejects.toMatchObject({ code: "truncated" });
+  });
+
+  it("handles a connection that closes while reading the answer as an unknown outcome", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-gateway-key");
+    vi.stubEnv("UDC_OPENROUTER_2_API_KEY", "test-connection-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockRejectedValue(new TypeError("connection closed")),
+    }));
+    await expect(openRouterText({
+      model: AGENT_MODELS.critic,
+      system: "Answer.",
+      user: "Question",
+      maxTokens: 1000,
+    })).rejects.toMatchObject({ code: "network" });
   });
 });

@@ -115,7 +115,7 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
 
   if (!response.ok) {
     // Provider bodies may echo request content or credentials; log only safe metadata.
-    await response.text();
+    await response.body?.cancel().catch(() => undefined);
     console.error(`OpenRouter request failed [${response.status}] for ${opts.model.id}`);
     throw new OpenRouterError(
       errorCodeForStatus(response.status),
@@ -124,13 +124,22 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
     );
   }
 
-  const payload = await response.json() as {
+  type CompletionPayload = {
     choices?: Array<{
       message?: { content?: unknown };
       finish_reason?: string;
     }>;
     error?: { code?: number | string; message?: string };
   };
+  let payload: CompletionPayload;
+  try {
+    payload = await response.json() as CompletionPayload;
+  } catch (error) {
+    throw new OpenRouterError(
+      error instanceof SyntaxError ? "invalid_response" : "network",
+      "The complete OpenRouter response could not be confirmed.",
+    );
+  }
   if (payload.error) {
     console.error(`OpenRouter returned an unsuccessful response for ${opts.model.id}`);
     const status = Number(payload.error.code);

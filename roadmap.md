@@ -1,13 +1,14 @@
 # Arena roadmap
 - [x] Diagnose the December 16 all-agent failure: AI credit payment refusal confirmed in published logs.
 - [x] Verify safe credit-recovery messages on all three cards without sending more paid requests (browser simulation and 14 passing tests).
-- [ ] Verify a fresh debate using the connected OpenRouter free models.
+- [x] Verify fresh OpenRouter generation: Nemotron returned a sourced answer and the free judge returned a verdict.
 - [x] Switch three agents, judge, and translations to explicit OpenRouter free models with shared Tavily grounding.
 - [x] Judge only successful answers and preserve chat and translation controls.
 - [x] Test model selection, failure isolation, and the live arena flow.
-- [ ] Persist episodes and reload them across refreshes and devices.
-- [ ] Replace duplicated raw telemetry with one compact sourced fact sheet.
-- [ ] Store compact structured debater outputs and a structured judge verdict without truncation.
-- [ ] Reuse normalized prompts to reduce repeat AI usage.
+- [x] Persist episodes and reload them in fresh browser sessions.
+- [x] Replace duplicated raw telemetry with one compact sourced fact sheet.
+- [x] Store compact validated debater outputs and judge verdicts; reject truncated model responses.
+- [x] Reuse normalized prompts to reduce repeat AI usage; browser replay verified without new inference.
 - [x] Add a daily per-visitor limit (hashed, configurable).
-- [ ] Test persistence, caching, partial failures, and the live arena flow.
+- [x] Test persistence, caching, and partial failures without losing surviving answers.
+- [ ] Verify all three agents completing together; blocked by Liquid free-service 429 responses and a Recursive response interruption.

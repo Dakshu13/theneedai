@@ -215,7 +215,6 @@ export const runAgent = createServerFn({ method: "POST" })
         schema: agentResponseJsonSchema,
         schemaName: "debater_response",
         maxTokens: 8000,
-        ...(data.agent === "strategist" ? { reasoningEffort: "low" as const } : {}),
       });
       const response = parseModelJson(text, agentResponseSchema);
       validateAgentEvidence(response, data.factSheet);
