@@ -128,4 +128,70 @@ describe("OpenRouter free-model configuration", () => {
       maxTokens: 1000,
     })).rejects.toMatchObject({ code: "network" });
   });
+
+  const streamedRequest = (events: string[], interrupted = false) => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-gateway-key");
+    vi.stubEnv("UDC_OPENROUTER_2_API_KEY", "test-connection-key");
+    const encoded = new TextEncoder().encode(events.join("\r\n"));
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        // Split inside a data event, as happens on real network connections.
+        controller.enqueue(encoded.slice(0, 17));
+        controller.enqueue(encoded.slice(17));
+        if (interrupted) controller.error(new TypeError("connection closed"));
+        else controller.close();
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(stream, {
+      headers: { "Content-Type": "text/event-stream" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return { fetchMock, request: openRouterText({
+      model: AGENT_MODELS.critic, system: "Answer.", user: "Question", maxTokens: 1000,
+    }) };
+  };
+
+  it("reads split streaming events and keep-alives without merging words", async () => {
+    const { request, fetchMock } = streamedRequest([
+      ": OPENROUTER PROCESSING", "",
+      'data: {"choices":[{"delta":{"content":"Verified "},"finish_reason":null}]}', "",
+      'data: {"choices":[{"delta":{"content":"answer"},"finish_reason":"stop"}]}', "",
+      "data: [DONE]", "",
+    ]);
+    await expect(request).resolves.toBe("Verified answer");
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(init.body as string).stream).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a stream with no completion marker without retrying", async () => {
+    const { request, fetchMock } = streamedRequest([
+      'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":null}]}', "",
+    ]);
+    await expect(request).rejects.toMatchObject({ code: "network" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves provider rate limits received inside a stream", async () => {
+    const { request } = streamedRequest(['data: {"error":{"code":429}}', ""]);
+    await expect(request).rejects.toMatchObject({ code: "rate_limited", status: 429 });
+  });
+
+  it("rejects a token-boundary failure received inside a stream", async () => {
+    const { request } = streamedRequest([
+      'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}', "",
+    ]);
+    await expect(request).rejects.toMatchObject({ code: "truncated" });
+  });
+
+  it("rejects a provider error on a non-streaming choice", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "test-gateway-key");
+    vi.stubEnv("UDC_OPENROUTER_2_API_KEY", "test-connection-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: "partial" }, error: { code: 503 }, finish_reason: "error" }],
+    }))));
+    await expect(openRouterText({
+      model: AGENT_MODELS.critic, system: "Answer.", user: "Question", maxTokens: 1000,
+    })).rejects.toMatchObject({ code: "provider", status: 503 });
+  });
 });

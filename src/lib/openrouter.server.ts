@@ -61,6 +61,83 @@ function contentText(content: unknown): string {
   }).join("").trim();
 }
 
+type CompletionPayload = {
+  choices?: Array<{
+    message?: { content?: unknown };
+    delta?: { content?: unknown };
+    finish_reason?: string | null;
+    error?: { code?: number | string };
+  }>;
+  error?: { code?: number | string };
+};
+
+function checkPayload(payload: CompletionPayload): void {
+  const error = payload.error ?? payload.choices?.[0]?.error;
+  if (error) {
+    const status = Number(error.code);
+    throw new OpenRouterError(
+      Number.isFinite(status) && status >= 400 ? errorCodeForStatus(status) : "provider",
+      "OpenRouter returned an unsuccessful response.",
+      Number.isFinite(status) && status >= 400 ? status : undefined,
+    );
+  }
+  const reason = payload.choices?.[0]?.finish_reason;
+  if (reason === "length") {
+    throw new OpenRouterError("truncated", "The model reached its output boundary before finishing.");
+  }
+  if (reason && reason !== "stop") {
+    throw new OpenRouterError("provider", "The model did not finish a usable answer.");
+  }
+}
+
+/** Read keep-alive SSE events, but never return a partial or unconfirmed answer. */
+async function readCompletionStream(response: Response): Promise<string> {
+  if (!response.body) throw new OpenRouterError("network", "The response stream is missing.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  let stopped = false;
+  let done = false;
+  const consumeLine = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    const data = line.slice(5).trim();
+    if (!data) return;
+    if (data === "[DONE]") { done = true; return; }
+    const payload = JSON.parse(data) as CompletionPayload;
+    checkPayload(payload);
+    const choice = payload.choices?.[0];
+    const content = choice?.delta?.content;
+    // Preserve spaces between deltas; trimming each chunk merges words.
+    if (typeof content === "string") text += content;
+    if (choice?.finish_reason === "stop") stopped = true;
+  };
+  try {
+    while (!done) {
+      const chunk = await reader.read();
+      buffer += chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream: true });
+      let newline: number;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        consumeLine(buffer.slice(0, newline).replace(/\r$/, ""));
+        buffer = buffer.slice(newline + 1);
+      }
+      if (chunk.done) { if (buffer) consumeLine(buffer); break; }
+    }
+    if (!stopped || !done) throw new OpenRouterError("network", "The response ended without confirmed completion.");
+    if (!text.trim()) throw new OpenRouterError("invalid_response", "The model returned no usable text.");
+    return text.trim();
+  } catch (error) {
+    if (error instanceof OpenRouterError) throw error;
+    throw new OpenRouterError(
+      error instanceof SyntaxError ? "invalid_response" : "network",
+      "The complete OpenRouter response could not be confirmed.",
+    );
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
 /** One complete OpenRouter chat response; explicit free model IDs prevent paid routing. */
 export async function openRouterText(opts: StructuredCall): Promise<string> {
   if (!opts.model.id.endsWith(":free")) {
@@ -82,6 +159,7 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
       { role: "user", content: opts.user },
     ],
     max_tokens: opts.maxTokens,
+    stream: true,
   };
   if (opts.schema && opts.schemaName) {
     body["response_format"] = opts.model.structuredOutputs
@@ -124,13 +202,9 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
     );
   }
 
-  type CompletionPayload = {
-    choices?: Array<{
-      message?: { content?: unknown };
-      finish_reason?: string;
-    }>;
-    error?: { code?: number | string; message?: string };
-  };
+  if (response.headers?.get("Content-Type")?.includes("text/event-stream")) {
+    return readCompletionStream(response);
+  }
   let payload: CompletionPayload;
   try {
     payload = await response.json() as CompletionPayload;
@@ -140,19 +214,9 @@ export async function openRouterText(opts: StructuredCall): Promise<string> {
       "The complete OpenRouter response could not be confirmed.",
     );
   }
-  if (payload.error) {
-    console.error(`OpenRouter returned an unsuccessful response for ${opts.model.id}`);
-    const status = Number(payload.error.code);
-    throw new OpenRouterError(
-      Number.isFinite(status) && status >= 400 ? errorCodeForStatus(status) : "provider",
-      "OpenRouter returned an unsuccessful response.",
-      Number.isFinite(status) && status >= 400 ? status : undefined,
-    );
-  }
+  checkPayload(payload);
   const choice = payload.choices?.[0];
-  if (choice?.finish_reason === "length") {
-    throw new OpenRouterError("truncated", "The model reached its output boundary before finishing.");
-  }
+  if (choice?.finish_reason !== "stop") throw new OpenRouterError("network", "The response has no confirmed completion.");
   const text = contentText(choice?.message?.content);
   if (!text) throw new OpenRouterError("invalid_response", "The model returned no usable text.");
   return text;

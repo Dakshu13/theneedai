@@ -1,4 +1,6 @@
 # Arena roadmap
+- [x] Handle OpenRouter keep-alive streams and require confirmed completion; never retry unknown outcomes.
+- [ ] Verify streaming response handling in the live chat.
 - [x] Diagnose the December 16 all-agent failure: AI credit payment refusal confirmed in published logs.
 - [x] Verify safe credit-recovery messages on all three cards without sending more paid requests (browser simulation and 14 passing tests).
 - [x] Verify fresh OpenRouter generation: Nemotron returned a sourced answer and the free judge returned a verdict.
