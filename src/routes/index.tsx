@@ -340,7 +340,7 @@ function Arena() {
         <div id="arena" className="mx-auto max-w-7xl space-y-12">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">Episode archive</p>
-            <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">Verified Episodes</h2>
+            <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">Saved Debates</h2>
             <p className="mt-2 text-sm text-muted-foreground">Every saved debate, with full agent arguments and source receipts. Ask a new question in the chat below.</p>
           </div>
           {turns.map((turn) => (
@@ -425,9 +425,9 @@ function Hero() {
           Stop trusting one AI with <span className="text-[var(--netflix-red)]">decisions that matter.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-3xl text-base text-muted-foreground md:text-lg">
-          Single LLMs hide hallucinations behind a confident tone. The Need AI puts three competing agents on
-          trial with live telemetry—and uses a Supreme Meta-Judge to audit every claim against primary sources
-          before you see an answer.
+          Single LLMs hide hallucinations behind a confident tone. The Need AI gives three competing agents the
+          same live search results, drops claims whose quotes are not in the cited source, and lets a separate
+          Meta-Judge pick the strongest answer.
         </p>
         <div className="mt-8 flex flex-col items-center gap-3">
           <a
@@ -439,7 +439,7 @@ function Hero() {
             className="rounded-sm bg-netflix bg-netflix-hover px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white"
           >
             <Play className="mr-2 inline h-4 w-4 fill-white" />
-            Explore Verified Episodes (Free)
+            Explore Saved Debates (Free)
           </a>
           <p className="text-xs text-muted-foreground">
             No sign-up required · Inspect full agent debates &amp; live source receipts
@@ -485,8 +485,8 @@ function ProblemStrip() {
 function HowItWorks() {
   const steps = [
     ["01", "Shared Live Telemetry", "We inject the exact same verified web excerpts and timestamps into three distinct AI personas—The Brutal Critic, The Strategist, and The Visionary."],
-    ["02", "Adversarial Cross-Examination", "Instead of agreeing politely, the agents challenge each other's assumptions, exposing chronology mismatches, weak evidence, and unsupported leaps."],
-    ["03", "The Supreme Meta-Judge Verdict", "Our arbitration layer scores every claim strictly against the raw source excerpts—flagging Source Attribution Inflation and Chronology Failures while tagging every winning point to its primary URL."],
+    ["02", "Independent Arguments", "Each agent answers independently, flags date mismatches and weak evidence, and must quote its source word for word."],
+    ["03", "The Supreme Meta-Judge Verdict", "A separate model compares the answers using the same source excerpts, picks a winner and links its points to their sources."],
   ];
   return (
     <section className="border-t border-white/5 bg-[#0a0a0a] px-4 py-20 md:px-10">
@@ -767,7 +767,7 @@ function Composer({
           </button>
         </form>
         <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
-          Live telemetry · 3 grounded agents · 1 Meta-Judge · zero hallucinations
+          Live telemetry · 3 grounded agents · 1 Meta-Judge · claims checked against sources
         </p>
       </div>
     </div>
@@ -1105,10 +1105,9 @@ function VisionSection() {
               The Problem
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
-              Inside a Dublin radiology unit I watched a model confidently invent
-              a patient's medication history. In a cricket forum that same week,
-              another model named a manager who'd been sacked 11 months earlier.
-              Different stakes, same disease: <span className="text-white">static
+              Ask a chatbot about something recent and it can name a manager who has
+              already been sacked, or quote a number that was never published, in
+              the same confident tone. The cause: <span className="text-white">static
               parameters pretending to be reality.</span>
             </p>
           </div>
@@ -1118,9 +1117,9 @@ function VisionSection() {
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
               One model alone will always drift. <span className="text-white">Three
-              adversarial models from three different families, forced to cite the
-              same live telemetry, with a fourth sitting in judgment</span> — that's
-              the only honest unit of AI inference I trust to make a real-world call.
+              models from different families, asked to cite the same live sources,
+              with a fourth sitting in judgment</span> — a better starting point than
+              one confident answer, though you should still check the sources.
             </p>
           </div>
         </div>

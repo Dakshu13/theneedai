@@ -25,5 +25,10 @@ export const AGENT_MODELS: Record<AgentId, ArenaModel> = {
   },
 };
 
-export const JUDGE_MODEL = AGENT_MODELS.critic;
+/** The judge must not be one of the debaters, or it would grade its own answer. */
+export const JUDGE_MODEL: ArenaModel = {
+  id: "prime-intellect/intellect-4:free",
+  label: "INTELLECT-4",
+  structuredOutputs: true,
+};
 export const TRANSLATION_MODEL = AGENT_MODELS.strategist;

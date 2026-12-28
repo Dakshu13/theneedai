@@ -20,6 +20,7 @@ import {
   type FactSheet,
   type JudgeVerdict,
 } from "./arena-schemas";
+import { keepSupportedClaims } from "./evidence";
 import { consumeDebateQuota } from "./usage-limit.server";
 import { buildFactSheet, type TelemetryResult } from "./fact-sheet";
 import type { Database, Json } from "@/integrations/supabase/types";
@@ -70,15 +71,6 @@ async function findEpisode(
     .maybeSingle();
   if (error) throw error;
   return data ? episodeFromRow(data) : null;
-}
-
-function validateAgentEvidence(response: AgentResponse, factSheet: FactSheet): void {
-  for (const claim of response.claims) {
-    const source = factSheet.find((item) => item.source_id === claim.source_id);
-    if (!source || !source.key_facts.some((fact) => fact.includes(claim.evidence_quote))) {
-      throw new Error("A claim did not contain an exact quotation from its cited source.");
-    }
-  }
 }
 
 function validateJudgeEvidence(verdict: JudgeVerdict, factSheet: FactSheet): void {
@@ -216,8 +208,7 @@ export const runAgent = createServerFn({ method: "POST" })
         schemaName: "debater_response",
         maxTokens: 8000,
       });
-      const response = parseModelJson(text, agentResponseSchema);
-      validateAgentEvidence(response, data.factSheet);
+      const response = keepSupportedClaims(parseModelJson(text, agentResponseSchema), data.factSheet);
       return { agent: data.agent, response };
     } catch (error) {
       console.error(error);
@@ -282,9 +273,11 @@ export const saveEpisode = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data }) => {
-    for (const response of Object.values(data.responses)) {
-      if (response) validateAgentEvidence(response, data.factSheet);
-    }
+    const responses: AgentResponses = {
+      critic: data.responses.critic && keepSupportedClaims(data.responses.critic, data.factSheet),
+      strategist: data.responses.strategist && keepSupportedClaims(data.responses.strategist, data.factSheet),
+      visionary: data.responses.visionary && keepSupportedClaims(data.responses.visionary, data.factSheet),
+    };
     if (data.verdict) {
       if (!data.responses[data.verdict.winner]) throw new Error("The verdict names a failed agent.");
       validateJudgeEvidence(data.verdict, data.factSheet);
@@ -305,7 +298,7 @@ export const saveEpisode = createServerFn({ method: "POST" })
         normalized_prompt: normalizedPrompt,
         prompt_display: data.prompt.trim(),
         fact_sheet: toJson(data.factSheet),
-        agent_responses: toJson(data.responses),
+        agent_responses: toJson(responses),
         meta_judge_verdict: data.verdict ? toJson(data.verdict) : null,
         consensus_mode: "full_debate",
       })
