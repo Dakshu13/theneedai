@@ -25,16 +25,20 @@ import {
   metaJudge,
   saveEpisode,
   translateText,
+  checkSupport,
 } from "@/lib/arena.functions";
 import { AGENT_MODELS } from "@/lib/arena-models";
 import {
   agentResponseToMarkdown,
+  addReceipts,
+  type Receipt,
   judgeVerdictToMarkdown,
   type AgentResponse,
   type AgentResponses,
   type Episode,
   type FactSheet,
 } from "@/lib/arena-schemas";
+import { applySupport } from "@/lib/support";
 
 const episodesQueryOptions = queryOptions({
   queryKey: ["arena-episodes"],
@@ -96,6 +100,8 @@ type Turn = {
   judge: JudgeState;
   cached?: boolean;
   persistenceError?: string;
+  receipt?: Receipt;
+  supportNote?: string;
 };
 
 const LANGS = [
@@ -131,6 +137,7 @@ function episodeToTurn(episode: Episode, cached = false): Turn {
     prompt: episode.prompt,
     phase: "done",
     factSheet: episode.factSheet,
+    receipt: episode.agentResponses.receipt,
     critic: savedAgentState(episode.agentResponses.critic, episode.factSheet),
     strategist: savedAgentState(episode.agentResponses.strategist, episode.factSheet),
     visionary: savedAgentState(episode.agentResponses.visionary, episode.factSheet),
@@ -148,6 +155,7 @@ function Arena() {
   const judge = useServerFn(metaJudge);
   const save = useServerFn(saveEpisode);
   const translate = useServerFn(translateText);
+  const check = useServerFn(checkSupport);
   const { data: savedEpisodes } = useSuspenseQuery(episodesQueryOptions);
 
   const [prompt, setPrompt] = useState("");
@@ -246,16 +254,41 @@ function Arena() {
         judge: { status: "running", text: "", original: "" },
       });
       let verdict: Episode["verdict"] = null;
-      try {
-        const judged = await judge({ data: { prompt: q, factSheet, responses } });
-        verdict = judged.verdict;
+      // The judge sees the unlabelled answers, so the checker cannot sway it.
+      const [judged, checked] = await Promise.allSettled([
+        judge({ data: { prompt: q, factSheet, responses } }),
+        check({ data: { responses } }),
+      ]);
+      if (judged.status === "fulfilled") {
+        verdict = judged.value.verdict;
         const markdown = judgeVerdictToMarkdown(verdict, factSheet);
         updateTurn(id, { judge: { status: "ok", text: markdown, original: markdown } });
-      } catch (error) {
+      } else {
         updateTurn(id, {
-          judge: { status: "error", text: "", original: "", error: errMsg(error) },
+          judge: { status: "error", text: "", original: "", error: errMsg(judged.reason) },
         });
       }
+
+      let finalResponses = responses;
+      if (checked.status === "fulfilled") {
+        finalResponses = applySupport(responses, checked.value.results);
+        updateTurn(id, {
+          critic: stateFor(finalResponses.critic, criticResult.status === "rejected" ? criticResult.reason : null),
+          strategist: stateFor(finalResponses.strategist, strategistResult.status === "rejected" ? strategistResult.reason : null),
+          visionary: stateFor(finalResponses.visionary, visionaryResult.status === "rejected" ? visionaryResult.reason : null),
+        });
+      } else {
+        updateTurn(id, { supportNote: "Claim support was not checked for this debate." });
+      }
+      const receipt = addReceipts([
+        ...[criticResult, strategistResult, visionaryResult].map((result) =>
+          result.status === "fulfilled" ? result.value.receipt : undefined,
+        ),
+        judged.status === "fulfilled" ? judged.value.receipt : undefined,
+        checked.status === "fulfilled" ? checked.value.receipt : undefined,
+      ]);
+      finalResponses = { ...finalResponses, receipt };
+      updateTurn(id, { receipt });
 
       // Only complete debates are saved, so visitors never replay error cards.
       if (!responses.critic || !responses.strategist || !responses.visionary || !verdict) {
@@ -265,14 +298,14 @@ function Arena() {
       }
 
       try {
-        const saved = await save({ data: { prompt: q, factSheet, responses, verdict } });
+        const saved = await save({ data: { prompt: q, factSheet, responses: finalResponses, verdict } });
         updateTurn(id, { episodeNumber: saved.episodeNumber, phase: "done" });
       } catch (error) {
         updateTurn(id, { phase: "done", persistenceError: errMsg(error) });
       }
       finish();
     },
-    [agent, busy, findCached, ground, judge, save, updateTurn],
+    [agent, busy, check, findCached, ground, judge, save, updateTurn],
   );
 
   const translateAgent = useCallback(
@@ -627,6 +660,16 @@ function TurnBlock({
       {/* Inline Meta-Judge verdict — appears in the conversation flow */}
       {turn.judge.status !== "idle" && (
         <JudgeBlock judge={turn.judge} onTranslate={onTranslateJudge} />
+      )}
+
+      {turn.supportNote && <p className="text-xs text-muted-foreground">{turn.supportNote}</p>}
+      {turn.receipt && (
+        <p className="rounded-sm border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-muted-foreground">
+          <span className="font-semibold text-white">Cost receipt:</span> {turn.receipt.calls} Claude calls ·{" "}
+          {turn.receipt.inputTokens.toLocaleString("en-IE")} tokens in ·{" "}
+          {turn.receipt.outputTokens.toLocaleString("en-IE")} tokens out · about ${turn.receipt.costUsd.toFixed(4)}.
+          Successful calls only; search and translation are not included.
+        </p>
       )}
     </div>
   );
@@ -1038,7 +1081,11 @@ function FounderSection() {
         <div className="relative mx-auto">
           <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--netflix-red)] via-transparent to-transparent opacity-60 blur-2xl" />
           <img
-            src="/avatar.jpg"
+            src="https://github.com/Dakshu13.png?size=600"
+            onError={(event) => {
+              event.currentTarget.onerror = null;
+              event.currentTarget.src = "/avatar.jpg";
+            }}
             alt="Dakshina Moorthy Ramesh"
             width={280}
             height={280}
@@ -1055,14 +1102,23 @@ function FounderSection() {
           <p className="mt-2 text-sm font-medium text-white/80">
             Analyst - Data Processing and Data Digitization at IMSCAN (Ireland) Limited | MSc AI &amp; NLP (DCU) | Stamp 1G
           </p>
-          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-            Working with strict data-quality standards in Irish healthcare analytics and researching multilingual NLP
-            for low-resource languages at Dublin City University (DCU, €5,900 Academic Excellence Scholarship
-            recipient) taught me two things: confident output is not the same as verified truth, and API
-            rate limits quickly expose inefficient pipelines. I built The Need AI to put competing LLM agents and live
-            telemetry under a Supreme Meta-Judge—catching chronology failures, inflated source claims, and unsupported
-            leaps—while optimizing token compression and cached episodes so anyone can inspect the receipts.
+          <h3 className="mt-6 font-display text-2xl tracking-wider text-white">Why I built this</h3>
+          <p className="mt-2 leading-relaxed text-muted-foreground">
+            At work I check healthcare data for duplicate rows and missing values before anyone relies on it. In my
+            MSc dissertation at DCU, a joint project on summarising Tamil and Malayalam product reviews, the pipeline
+            that automatic scores ranked low was the one human annotators rated best. Both taught me the same thing:
+            something that looks right still needs checking. AI answers sound confident whether or not they are right,
+            so I built theneed.ai to show the working: where each claim came from, whether the quote supports it, and
+            what the answer cost.
           </p>
+          <h3 className="mt-6 font-display text-2xl tracking-wider text-white">What makes it different</h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed text-muted-foreground">
+            <li>A claim is dropped if its quote is not in the cited source.</li>
+            <li>A second check labels whether the quote actually supports the claim.</li>
+            <li>Each new debate shows the tokens it used and what it cost.</li>
+            <li>It states its limits: the checker and the judge are AI models, and they can be wrong.</li>
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">Built with Lovable and AI coding tools.</p>
           <a
             href="https://www.linkedin.com/in/dakshina-moorthy-ramesh-22651221a"
             target="_blank"
@@ -1087,13 +1143,13 @@ function FounderSection() {
             <li><span className="text-white">IMSCAN · Dublin (Oct 2025 – now)</span> — validates healthcare data for St. Vincent's and Beaumont hospitals under 48-hour deadlines, builds Power BI dashboards for management, and wrote the GDPR documentation the team now uses as its standard.</li>
             <li><span className="text-white">KRISS.AI · AI Growth Fellow (2025)</span> — built SQL tables to track performance across healthcare and dental client workflows.</li>
             <li><span className="text-white">Hexnode · Chennai (2023–24)</span> — resolved 250+ queries for 1,000+ enterprise users at 95% satisfaction; automation cut device setup time by 82%.</li>
-            <li><span className="text-white">Dissertation</span> — supervised by Prof. Anya Belz &amp; Dr. Mohammad Saad at DCU, judging AI summaries with ROUGE, BERTScore and human review.</li>
+            <li><span className="text-white">Dissertation</span> — a joint project supervised by Prof. Anya Belz &amp; Dr. Mohammad Saad at DCU, judging AI summaries with ROUGE, BERTScore and human review.</li>
           </ul>
           <div className="mt-6 flex flex-wrap gap-2">
             {[
               "AI · NLP",
               "Python · SQL",
-              "Power BI · DAX",
+              "Power BI",
               "GDPR",
               "Azure AZ-900",
               "Dublin City University",
@@ -1149,9 +1205,9 @@ function VisionSection() {
         </div>
         <div className="mt-8 rounded-sm border-l-4 border-[var(--netflix-red)] bg-white/[0.04] p-6">
           <p className="font-display text-2xl tracking-wide text-white md:text-3xl">
-            “theneed.ai isn't a chatbot. It's a courtroom where AI agents have to
-            <span className="text-[var(--netflix-red)]"> prove </span>
-            what they say — every single time.”
+            “theneed.ai isn't a chatbot. It's a courtroom where AI agents are asked to
+            <span className="text-[var(--netflix-red)]"> show </span>
+            where their claims come from.”
           </p>
           <p className="mt-3 text-sm uppercase tracking-widest text-muted-foreground">
             — Dakshina, Founder

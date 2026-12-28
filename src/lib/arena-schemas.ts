@@ -25,6 +25,8 @@ export const agentResponseSchema = z.object({
       point: words(25),
       evidence_quote: z.string().trim().min(1).max(500),
       source_id: z.string().regex(/^S\d+$/),
+      // Added by the support check, never by the agent itself.
+      support: z.enum(["supported", "partly", "not_supported"]).optional(),
     }),
   ).max(5),
   critique_of_assumptions: words(40),
@@ -32,7 +34,31 @@ export const agentResponseSchema = z.object({
 export type AgentResponse = z.infer<typeof agentResponseSchema>;
 export type AgentId = "critic" | "strategist" | "visionary";
 
+export const receiptSchema = z.object({
+  calls: z.number().int().min(0).max(10),
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+  costUsd: z.number().min(0).max(100),
+});
+export type Receipt = z.infer<typeof receiptSchema>;
+
+export function addReceipts(parts: Array<Receipt | undefined>): Receipt {
+  return parts.reduce<Receipt>(
+    (total, part) =>
+      part
+        ? {
+            calls: total.calls + part.calls,
+            inputTokens: total.inputTokens + part.inputTokens,
+            outputTokens: total.outputTokens + part.outputTokens,
+            costUsd: total.costUsd + part.costUsd,
+          }
+        : total,
+    { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 },
+  );
+}
+
 export const agentResponsesSchema = z.object({
+  receipt: receiptSchema.optional(),
   critic: agentResponseSchema.nullable(),
   strategist: agentResponseSchema.nullable(),
   visionary: agentResponseSchema.nullable(),
@@ -145,10 +171,16 @@ function sourceLink(sourceId: string, factSheet: FactSheet): string {
   return source ? `[${sourceId} · ${source.source_name}](${source.url})` : sourceId;
 }
 
+const SUPPORT_LABELS = {
+  supported: "✅ Supported",
+  partly: "🟡 Partly supported",
+  not_supported: "❌ Not supported",
+} as const;
+
 export function agentResponseToMarkdown(response: AgentResponse, factSheet: FactSheet): string {
   const claims = response.claims.length
     ? response.claims.map((claim) =>
-        `- ${claim.point}\n  > ${claim.evidence_quote}\n  > ${sourceLink(claim.source_id, factSheet)}`,
+        `- ${claim.point}${claim.support ? ` **${SUPPORT_LABELS[claim.support]}**` : ""}\n  > ${claim.evidence_quote}\n  > ${sourceLink(claim.source_id, factSheet)}`,
       ).join("\n")
     : "- No claim met the live-evidence threshold.";
   return `### Core pick\n${response.core_pick}\n\n### Evidence-backed claims\n${claims}\n\n### Assumption check\n${response.critique_of_assumptions}`;

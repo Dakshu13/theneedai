@@ -8,6 +8,7 @@ type StructuredCall = {
   user: string;
   schema?: Record<string, unknown>;
   maxTokens: number;
+  onUsage?: (usage: { inputTokens: number; outputTokens: number }) => void;
 };
 
 export type ClaudeErrorCode =
@@ -96,12 +97,20 @@ export async function claudeText(opts: StructuredCall): Promise<string> {
     throw new ClaudeError(errorCodeForStatus(response.status), "Claude rejected the request.", response.status);
   }
 
-  let payload: { content?: Array<{ type: string; text?: string }>; stop_reason?: string };
+  let payload: {
+    content?: Array<{ type: string; text?: string }>;
+    stop_reason?: string;
+    usage?: { input_tokens?: number; output_tokens?: number };
+  };
   try {
     payload = (await response.json()) as typeof payload;
   } catch {
     throw new ClaudeError("invalid_response", "The Claude response could not be read.");
   }
+  opts.onUsage?.({
+    inputTokens: payload.usage?.input_tokens ?? 0,
+    outputTokens: payload.usage?.output_tokens ?? 0,
+  });
   if (payload.stop_reason === "max_tokens") {
     throw new ClaudeError("truncated", "The model reached its output boundary before finishing.");
   }
