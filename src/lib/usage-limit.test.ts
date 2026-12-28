@@ -15,8 +15,8 @@ describe("daily visitor limit", () => {
 
 describe("paid model call caps", () => {
   it("stops at the visitor cap and at the site cap", () => {
-    expect(withinCallLimits(40, 200)).toBe(true);
-    expect(withinCallLimits(41, 1)).toBe(false);
-    expect(withinCallLimits(1, 201)).toBe(false);
+    expect(withinCallLimits(20, 40)).toBe(true);
+    expect(withinCallLimits(21, 1)).toBe(false);
+    expect(withinCallLimits(1, 41)).toBe(false);
   });
 });
