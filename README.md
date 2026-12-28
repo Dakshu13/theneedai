@@ -9,14 +9,14 @@ A single chatbot can state old or invented facts in a confident tone. I wanted t
 
 ## How it works
 1. Tavily searches the web and the results become a short shared fact sheet.
-2. Claude Haiku 5.5 answers three times independently, as a critic, a strategist and a visionary.
+2. Three Claude models answer independently: Sonnet 5.6 as the critic, Haiku 5.5 as the strategist and Opus 5.6 as the visionary.
 3. A claim is kept only if its quote appears in the cited source (ignoring spacing and quote style).
 4. A separate judge call picks a winner. Debates are saved and can be replayed.
 
 ## Limits
 - A matching quote does not prove the claim follows from it, or that the source is right.
 - The judge is a model too, and its choices have not been evaluated against human ratings.
-- All roles use one model, so they can share the same blind spots.
+- All three models come from one family, so they can share blind spots. The judge uses the same model as the critic, which may bias it.
 - Model calls are capped per visitor and per day to control cost.
 
 ## Stack

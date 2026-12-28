@@ -40,8 +40,8 @@ export async function consumeDebateQuota(): Promise<boolean> {
 }
 
 /** Every model call costs money, so both caps are enforced on the server. */
-export const VISITOR_CALL_LIMIT = 40;
-export const SITE_CALL_LIMIT = 200;
+export const VISITOR_CALL_LIMIT = 20;
+export const SITE_CALL_LIMIT = 40;
 
 export function withinCallLimits(visitorCalls: number, siteCalls: number): boolean {
   return visitorCalls <= VISITOR_CALL_LIMIT && siteCalls <= SITE_CALL_LIMIT;
