@@ -255,6 +255,13 @@ function Arena() {
         });
       }
 
+      // Only complete debates are saved, so visitors never replay error cards.
+      if (!responses.critic || !responses.strategist || !responses.visionary || !verdict) {
+        updateTurn(id, { phase: "done" });
+        finish();
+        return;
+      }
+
       try {
         const saved = await save({ data: { prompt: q, factSheet, responses, verdict } });
         updateTurn(id, { episodeNumber: saved.episodeNumber, phase: "done" });

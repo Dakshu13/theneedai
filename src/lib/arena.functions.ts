@@ -266,10 +266,10 @@ export const saveEpisode = createServerFn({ method: "POST" })
       prompt: z.string().min(1).max(2000),
       factSheet: factSheetSchema,
       responses: agentResponsesSchema.refine(
-        (responses) => Object.values(responses).some(Boolean),
-        "At least one validated answer is required",
+        (responses) => Object.values(responses).every(Boolean),
+        "Only complete debates are saved",
       ),
-      verdict: judgeVerdictSchema.nullable(),
+      verdict: judgeVerdictSchema,
     }).parse(input),
   )
   .handler(async ({ data }) => {
