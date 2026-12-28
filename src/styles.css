@@ -64,28 +64,28 @@
 
 :root {
   --radius: 0.625rem;
-  /* Midnight Violet theme, always dark */
-  --background: oklch(0.11 0.018 290);             /* violet-black */
+  /* Black and Gold theme, always dark */
+  --background: oklch(0.11 0.004 85);             /* black */
   --foreground: oklch(0.97 0 0);
-  --card: oklch(0.17 0.028 290);
+  --card: oklch(0.17 0.008 85);
   --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.17 0.028 290);
+  --popover: oklch(0.17 0.008 85);
   --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.62 0.22 293);           /* violet */
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.22 0.03 290);
+  --primary: oklch(0.8 0.14 85);             /* gold */
+  --primary-foreground: oklch(0.15 0.01 85);
+  --secondary: oklch(0.22 0.012 85);
   --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.22 0.03 290);
-  --muted-foreground: oklch(0.74 0.025 285);  /* silver */
-  --accent: oklch(0.25 0.05 293);
+  --muted: oklch(0.22 0.012 85);
+  --muted-foreground: oklch(0.74 0.02 85);
+  --accent: oklch(0.25 0.03 85);
   --accent-foreground: oklch(0.97 0 0);
   --destructive: oklch(0.6 0.22 20);
   --destructive-foreground: oklch(0.99 0 0);
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.62 0.22 293);
-  --brand-accent: #8b5cf6;
-  --brand-accent-dark: #6d28d9;
+  --ring: oklch(0.8 0.14 85);
+  --brand-accent: #d4af37;
+  --brand-accent-dark: #b8942a;
   --critic: oklch(0.65 0.22 28);             /* red-orange */
   --strategist: oklch(0.7 0.18 230);         /* cool blue */
   --visionary: oklch(0.72 0.16 160);         /* teal-green */
@@ -176,14 +176,14 @@
 /* Cinematic hero gradient */
 @utility hero-vignette {
   background:
-    radial-gradient(ellipse at top, rgba(139,92,246,0.25), transparent 55%),
-    repeating-linear-gradient(135deg, rgba(203,213,225,0.035) 0 1px, transparent 1px 28px),
-    linear-gradient(180deg, #07060d 0%, #12101c 60%, #07060d 100%);
+    radial-gradient(ellipse at top, rgba(212,175,55,0.25), transparent 55%),
+    repeating-linear-gradient(135deg, rgba(212,175,55,0.045) 0 1px, transparent 1px 28px),
+    linear-gradient(180deg, #070604 0%, #12100a 60%, #070604 100%);
 }
 
 /* Glow for agent cards */
 @utility glow-critic {
-  box-shadow: 0 0 0 1px rgba(139,92,246,0.35), 0 25px 60px -20px rgba(139,92,246,0.35);
+  box-shadow: 0 0 0 1px rgba(212,175,55,0.35), 0 25px 60px -20px rgba(212,175,55,0.35);
 }
 @utility glow-strategist {
   box-shadow: 0 0 0 1px rgba(80,160,255,0.35), 0 25px 60px -20px rgba(80,160,255,0.3);
@@ -208,7 +208,7 @@
   100% { background-position: 400px 0; }
 }
 @utility shimmer-bar {
-  background: linear-gradient(90deg, transparent, rgba(139,92,246,0.25), transparent);
+  background: linear-gradient(90deg, transparent, rgba(212,175,55,0.25), transparent);
   background-size: 400px 100%;
   animation: shimmer 1.6s linear infinite;
 }

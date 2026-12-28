@@ -454,7 +454,7 @@ function SiteNav() {
         </nav>
         <a
           href="#arena"
-          className="rounded-sm bg-brand bg-brand-hover px-4 py-2 text-sm font-semibold uppercase tracking-wider text-white"
+          className="rounded-sm bg-brand bg-brand-hover px-4 py-2 text-sm font-semibold uppercase tracking-wider text-black"
         >
           <Play className="mr-1 inline h-3.5 w-3.5 fill-white" /> Run a debate
         </a>
@@ -466,7 +466,7 @@ function SiteNav() {
 function Hero() {
   return (
     <section id="top" className="hero-vignette relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(139,92,246,0.18),transparent_40%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(212,175,55,0.18),transparent_40%)]" />
       <div className="relative mx-auto max-w-5xl px-4 py-16 text-center md:py-24">
         <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
           <span className="h-2 w-2 animate-pulse-accent rounded-full bg-[var(--brand-accent)]" />
@@ -487,7 +487,7 @@ function Hero() {
               e.preventDefault();
               document.getElementById("episodes")?.scrollIntoView({ behavior: "smooth" });
             }}
-            className="rounded-sm bg-brand bg-brand-hover px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white"
+            className="rounded-sm bg-brand bg-brand-hover px-6 py-3 text-sm font-semibold uppercase tracking-wider text-black"
           >
             <Play className="mr-2 inline h-4 w-4 fill-white" />
             Explore Saved Debates (Free)
@@ -540,7 +540,7 @@ function HowItWorks() {
     ["03", "The Supreme Meta-Judge Verdict", "A separate model compares the answers using the same source excerpts, picks a winner and links its points to their sources."],
   ];
   return (
-    <section className="border-t border-white/5 bg-[#07060d] px-4 py-20 md:px-10">
+    <section className="border-t border-white/5 bg-[#070604] px-4 py-20 md:px-10">
       <div className="mx-auto max-w-6xl">
         <LandingHeading eyebrow="From Monologue to Cross-Examination" title="Three agents argue. One Meta-Judge audits. You get receipts." />
         <div className="grid gap-4 md:grid-cols-3">
@@ -683,13 +683,13 @@ function JudgeBlock({
   onTranslate: (lang: (typeof LANGS)[number] | null) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-sm border-2 border-[var(--brand-accent)]/60 bg-gradient-to-br from-[#160c2e] to-[#07060d] shadow-[0_0_40px_rgba(139,92,246,0.15)]">
+    <div className="overflow-hidden rounded-sm border-2 border-[var(--brand-accent)]/60 bg-gradient-to-br from-[#1c1606] to-[#070604] shadow-[0_0_40px_rgba(212,175,55,0.15)]">
       <div className="flex items-center gap-3 border-b border-white/5 bg-black/40 px-5 py-3">
         <Crown className="h-6 w-6 text-[var(--judge)]" />
         <h3 className="font-display text-xl tracking-wider text-white md:text-2xl">
           SUPREME META-JUDGE
         </h3>
-        <span className="ml-2 rounded-full bg-[var(--brand-accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+        <span className="ml-2 rounded-full bg-[var(--brand-accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-black">
           Verdict
         </span>
       </div>
@@ -820,7 +820,7 @@ function Composer({
           <button
             type="submit"
             disabled={busy || !prompt.trim()}
-            className="bg-brand bg-brand-hover inline-flex h-12 items-center justify-center gap-2 rounded-sm px-4 text-sm font-bold uppercase tracking-wider text-white transition disabled:opacity-50 md:h-14 md:px-6 md:text-base"
+            className="bg-brand bg-brand-hover inline-flex h-12 items-center justify-center gap-2 rounded-sm px-4 text-sm font-bold uppercase tracking-wider text-black transition disabled:opacity-50 md:h-14 md:px-6 md:text-base"
           >
             {busy ? (
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -944,7 +944,7 @@ function AgentCard({
 
   return (
     <div
-      className={`${glow} relative flex flex-col overflow-hidden rounded-sm border border-white/10 bg-[#12101c] transition`}
+      className={`${glow} relative flex flex-col overflow-hidden rounded-sm border border-white/10 bg-[#12100a] transition`}
     >
       {/* Header */}
       <div
@@ -1076,7 +1076,7 @@ function FailureState({ message }: { message: string }) {
 
 function FounderSection() {
   return (
-    <section id="founder" className="relative border-t border-white/5 bg-[#07060d] px-4 py-20 md:px-10">
+    <section id="founder" className="relative border-t border-white/5 bg-[#070604] px-4 py-20 md:px-10">
       <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[auto_1fr]">
         <div className="relative mx-auto">
           <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--brand-accent)] via-transparent to-transparent opacity-60 blur-2xl" />
