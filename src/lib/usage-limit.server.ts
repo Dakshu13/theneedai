@@ -38,3 +38,27 @@ export async function consumeDebateQuota(): Promise<boolean> {
   if (insertError) console.error(insertError);
   return true;
 }
+
+/** Every model call costs money, so both caps are enforced on the server. */
+export const VISITOR_CALL_LIMIT = 40;
+export const SITE_CALL_LIMIT = 200;
+
+export function withinCallLimits(visitorCalls: number, siteCalls: number): boolean {
+  return visitorCalls <= VISITOR_CALL_LIMIT && siteCalls <= SITE_CALL_LIMIT;
+}
+
+/** Records one model call. Fails closed: if usage cannot be checked, nothing is spent. */
+export async function consumeModelCall(): Promise<boolean> {
+  const ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
+  const hash = `call:${visitorHash(ip, getRequestHeader("user-agent") ?? "")}`;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const logs = () =>
+    supabaseAdmin.from("usage_logs").select("id", { count: "exact", head: true }).gte("created_at", since);
+  const site = await logs().like("client_hash", "call:%");
+  const visitor = await logs().eq("client_hash", hash);
+  if (site.error || visitor.error) return false;
+  if (!withinCallLimits((visitor.count ?? 0) + 1, (site.count ?? 0) + 1)) return false;
+  const { error } = await supabaseAdmin.from("usage_logs").insert({ client_hash: hash });
+  return !error;
+}

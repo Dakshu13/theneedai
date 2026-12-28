@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { openRouterText } from "./openrouter.server";
+import { claudeText } from "./claude.server";
 import { AGENT_MODELS, JUDGE_MODEL, TRANSLATION_MODEL } from "./arena-models";
 import { aiFailureMessage } from "./ai-errors.server";
 import {
@@ -21,7 +21,7 @@ import {
   type JudgeVerdict,
 } from "./arena-schemas";
 import { keepSupportedClaims } from "./evidence";
-import { consumeDebateQuota } from "./usage-limit.server";
+import { consumeDebateQuota, consumeModelCall } from "./usage-limit.server";
 import { buildFactSheet, type TelemetryResult } from "./fact-sheet";
 import type { Database, Json } from "@/integrations/supabase/types";
 
@@ -167,6 +167,12 @@ export const groundQuery = createServerFn({ method: "POST" })
     };
   });
 
+const CAP_MESSAGE = "The daily AI limit has been reached. Saved debates stay available.";
+
+async function requireModelCall(): Promise<void> {
+  if (!(await consumeModelCall())) throw new Error(CAP_MESSAGE);
+}
+
 function agentInstruction(agent: AgentId, factSheet: FactSheet): string {
   const persona = agent === "critic"
     ? "The Brutal Critic: dismantle mainstream assumptions using only verified facts."
@@ -198,15 +204,15 @@ export const runAgent = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data }) => {
+    await requireModelCall();
     const system = agentInstruction(data.agent, data.factSheet);
     try {
-      const text = await openRouterText({
+      const text = await claudeText({
         model: AGENT_MODELS[data.agent],
         system,
         user: data.prompt,
         schema: agentResponseJsonSchema,
-        schemaName: "debater_response",
-        maxTokens: 8000,
+        maxTokens: 4000,
       });
       const response = keepSupportedClaims(parseModelJson(text, agentResponseSchema), data.factSheet);
       return { agent: data.agent, response };
@@ -228,6 +234,7 @@ export const metaJudge = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const survivors = Object.entries(data.responses).filter((entry) => entry[1] !== null);
     if (!survivors.length) throw new Error("No surviving agent answer can be judged.");
+    await requireModelCall();
     const system = `You are The Supreme Meta-Judge. Arbitrate only the supplied surviving agents using only the shared fact sheet. Diplomatic ties are banned.
 
 Return compact JSON only:
@@ -240,14 +247,12 @@ Return compact JSON only:
 [SHARED COMPACT FACT SHEET]
 ${JSON.stringify(data.factSheet)}`;
     try {
-      const text = await openRouterText({
+      const text = await claudeText({
         system,
         user: `USER PROMPT:\n${data.prompt}\n\nSURVIVING AGENT ANSWERS:\n${JSON.stringify(data.responses)}`,
         model: JUDGE_MODEL,
-        maxTokens: 10000,
-        reasoningEffort: "low",
+        maxTokens: 4000,
         schema: judgeVerdictJsonSchema,
-        schemaName: "meta_judge_verdict",
       });
       const verdict = parseModelJson(text, judgeVerdictSchema);
       if (!data.responses[verdict.winner]) throw new Error("The judge selected a failed agent.");
@@ -325,12 +330,13 @@ export const translateText = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data }) => {
+    await requireModelCall();
     try {
-      const text = await openRouterText({
+      const text = await claudeText({
         system: `Translate the following text directly into ${data.language}. Output ONLY the raw translation. Preserve markdown formatting, links, headings, lists, bold, source IDs, and quotations. No commentary, metadata, labels, or pleasantries.`,
         user: data.text,
         model: TRANSLATION_MODEL,
-        maxTokens: 6000,
+        maxTokens: 4000,
       });
       return { text };
     } catch (error) {

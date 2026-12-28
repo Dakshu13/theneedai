@@ -1,30 +1,23 @@
-import { OpenRouterError } from "./openrouter.server";
+import { ClaudeError } from "./claude.server";
 
-/** Safe recovery instructions; never expose provider payloads or credentials. */
+/** Safe recovery messages; never expose provider payloads or credentials. */
 export function aiFailureMessage(error: unknown, fallback: string): string {
-  if (!(error instanceof OpenRouterError)) return fallback;
+  if (!(error instanceof ClaudeError)) return fallback;
   switch (error.code) {
-    case "payment":
-      return "OpenRouter rejected the request because of a key or account restriction. The selected models are free, but the site owner needs to review the OpenRouter key settings. Saved episodes remain available.";
-    case "permission":
-      return "OpenRouter blocked this model or request. The site owner needs to review model access and privacy settings before trying again.";
-    case "authentication":
     case "configuration":
-      return "The OpenRouter connection needs attention from the site owner. Saved episodes remain available.";
+    case "authentication":
+    case "permission":
+    case "payment":
     case "not_found":
-      return "This free model is no longer available through OpenRouter. The site owner needs to select a replacement; saved episodes remain available.";
     case "invalid_request":
-      return "The free model rejected the request format. The site owner needs to review its model configuration; no automatic retry is running.";
+      return "The AI service needs attention from the site owner. Saved debates remain available.";
     case "rate_limited":
-      return "OpenRouter's free-model service is busy or a request allowance has been reached. Please wait before submitting another question; no automatic retry is running.";
+      return "The AI service is busy. Please wait a minute and ask again.";
     case "timeout":
     case "network":
-      return "The OpenRouter request could not be confirmed as complete. It may already have started; no automatic retry is running.";
+      return "The AI request could not be confirmed as complete. Please try again.";
     case "truncated":
-      return "The model stopped before completing a validated answer. No automatic retry is running.";
-    case "provider":
-    case "invalid_response":
-      return fallback;
+      return "The model stopped before completing its answer.";
     default:
       return fallback;
   }

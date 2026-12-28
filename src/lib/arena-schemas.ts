@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const wordCount = (value: string) => value.trim().split(/\s+/).filter(Boolean).length;
 const words = (maximum: number) =>
-  z.string().trim().min(1).refine((value) => wordCount(value) <= maximum, {
+  z.string().trim().min(1).max(maximum * 20).refine((value) => wordCount(value) <= maximum, {
     message: `Must contain at most ${maximum} words`,
   });
 
@@ -10,7 +10,7 @@ export const factSourceSchema = z.object({
   source_id: z.string().regex(/^S\d+$/),
   source_name: z.string().trim().min(1).max(300),
   published_date: z.string().regex(/^(\d{4}-\d{2}-\d{2}|unknown)$/),
-  url: z.string().url(),
+  url: z.string().url().max(2000),
   key_facts: z.array(z.string().trim().min(1).max(500)).max(4),
 });
 

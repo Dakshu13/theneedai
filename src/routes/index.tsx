@@ -49,13 +49,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A 3-model adversarial arena powered by OpenRouter free models and live web telemetry. Nemotron, Liquid LFM3 and Recursive Flint debate grounded facts, then a Meta-Judge declares the winner.",
+          "Three AI personas answer from the same live web sources, then a separate judge call picks the strongest answer.",
       },
       { property: "og:title", content: "theneed.ai — Adversarial AI Arena" },
       {
         property: "og:description",
         content:
-          "Three grounded AI models debate with compact evidence, clickable sources, saved episodes, and one decisive Meta-Judge verdict.",
+          "Three AI personas debate with quoted evidence, clickable sources, saved debates and one Meta-Judge verdict.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -911,7 +911,7 @@ function AgentCard({
             {modelLabel}
           </code>
           <p className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
-            {modelLabel === "Archived answer" ? "Saved replay" : "OpenRouter · Free"}
+            {modelLabel === "Archived answer" ? "Saved replay" : "Claude API"}
           </p>
         </div>
       </div>
@@ -1041,7 +1041,7 @@ function FounderSection() {
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             Working with strict data-quality standards in Irish healthcare analytics and researching multilingual NLP
             for low-resource languages at Dublin City University (DCU, €5,900 Academic Excellence Scholarship
-            recipient) taught me two things: confident output is not the same as verified truth, and free-tier API
+            recipient) taught me two things: confident output is not the same as verified truth, and API
             rate limits quickly expose inefficient pipelines. I built The Need AI to put competing LLM agents and live
             telemetry under a Supreme Meta-Judge—catching chronology failures, inflated source claims, and unsupported
             leaps—while optimizing token compression and cached episodes so anyone can inspect the receipts.
@@ -1124,8 +1124,8 @@ function VisionSection() {
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
               One model alone will always drift. <span className="text-white">Three
-              models from different families, asked to cite the same live sources,
-              with a fourth sitting in judgment</span> — a better starting point than
+              personas asked to cite the same live sources, with a separate
+              call sitting in judgment</span> — a better starting point than
               one confident answer, though you should still check the sources.
             </p>
           </div>
@@ -1150,7 +1150,7 @@ function Footer() {
     <footer className="border-t border-white/5 bg-black px-4 py-10 text-center text-xs text-muted-foreground">
       <p>
         <Sparkles className="mr-1 inline h-3 w-3 text-[var(--netflix-red)]" />
-        theneed.ai — adversarial AI arena · powered by OpenRouter free models + Tavily live telemetry · © 2026
+        theneed.ai — adversarial AI arena · powered by Claude + Tavily live search · © 2026
       </p>
     </footer>
   );
