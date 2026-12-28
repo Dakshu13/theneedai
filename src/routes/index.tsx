@@ -381,7 +381,7 @@ function Arena() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <NetflixNav />
+      <SiteNav />
       <Hero />
       <ProblemStrip />
       <HowItWorks />
@@ -390,7 +390,7 @@ function Arena() {
       <section id="episodes" className="relative scroll-mt-20 border-t border-white/5 px-4 pb-40 pt-16 md:px-10">
         <div id="arena" className="mx-auto max-w-7xl space-y-12">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">Episode archive</p>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--brand-accent)]">Episode archive</p>
             <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">Saved Debates</h2>
             <p className="mt-2 text-sm text-muted-foreground">Every saved debate, with full agent arguments and source receipts. Ask a new question in the chat below.</p>
           </div>
@@ -431,12 +431,12 @@ function errMsg(e: unknown): string {
 
 /* ───────────────────────── UI Pieces ───────────────────────── */
 
-function NetflixNav() {
+function SiteNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-black/70 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 md:px-10">
         <a href="#top" className="flex items-center gap-2">
-          <span className="font-display text-3xl font-bold tracking-widest text-[var(--netflix-red)]">
+          <span className="font-display text-3xl font-bold tracking-widest text-[var(--brand-accent)]">
             THENEED
           </span>
           <span className="font-display text-3xl tracking-widest text-white">.AI</span>
@@ -454,7 +454,7 @@ function NetflixNav() {
         </nav>
         <a
           href="#arena"
-          className="rounded-sm bg-netflix bg-netflix-hover px-4 py-2 text-sm font-semibold uppercase tracking-wider text-white"
+          className="rounded-sm bg-brand bg-brand-hover px-4 py-2 text-sm font-semibold uppercase tracking-wider text-white"
         >
           <Play className="mr-1 inline h-3.5 w-3.5 fill-white" /> Run a debate
         </a>
@@ -466,14 +466,14 @@ function NetflixNav() {
 function Hero() {
   return (
     <section id="top" className="hero-vignette relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(229,9,20,0.18),transparent_40%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(139,92,246,0.18),transparent_40%)]" />
       <div className="relative mx-auto max-w-5xl px-4 py-16 text-center md:py-24">
         <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-          <span className="h-2 w-2 animate-pulse-red rounded-full bg-[var(--netflix-red)]" />
+          <span className="h-2 w-2 animate-pulse-accent rounded-full bg-[var(--brand-accent)]" />
           Debatable AI · Multi-Agent Verification Engine
         </div>
         <h1 className="font-display text-5xl leading-[0.95] tracking-wider text-white md:text-7xl">
-          Stop trusting one AI with <span className="text-[var(--netflix-red)]">decisions that matter.</span>
+          Stop trusting one AI with <span className="text-[var(--brand-accent)]">decisions that matter.</span>
         </h1>
         <p className="mx-auto mt-6 max-w-3xl text-base text-muted-foreground md:text-lg">
           Single LLMs hide hallucinations behind a confident tone. The Need AI gives three competing agents the
@@ -487,7 +487,7 @@ function Hero() {
               e.preventDefault();
               document.getElementById("episodes")?.scrollIntoView({ behavior: "smooth" });
             }}
-            className="rounded-sm bg-netflix bg-netflix-hover px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white"
+            className="rounded-sm bg-brand bg-brand-hover px-6 py-3 text-sm font-semibold uppercase tracking-wider text-white"
           >
             <Play className="mr-2 inline h-4 w-4 fill-white" />
             Explore Saved Debates (Free)
@@ -504,7 +504,7 @@ function Hero() {
 function LandingHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="mb-10 text-center">
-      <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">{eyebrow}</p>
+      <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--brand-accent)]">{eyebrow}</p>
       <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">{title}</h2>
     </div>
   );
@@ -540,13 +540,13 @@ function HowItWorks() {
     ["03", "The Supreme Meta-Judge Verdict", "A separate model compares the answers using the same source excerpts, picks a winner and links its points to their sources."],
   ];
   return (
-    <section className="border-t border-white/5 bg-[#0a0a0a] px-4 py-20 md:px-10">
+    <section className="border-t border-white/5 bg-[#07060d] px-4 py-20 md:px-10">
       <div className="mx-auto max-w-6xl">
         <LandingHeading eyebrow="From Monologue to Cross-Examination" title="Three agents argue. One Meta-Judge audits. You get receipts." />
         <div className="grid gap-4 md:grid-cols-3">
           {steps.map(([n, t, d]) => (
             <div key={n} className="relative rounded-sm border border-white/10 bg-white/[0.03] p-6">
-              <p className="font-display text-5xl tracking-wider text-[var(--netflix-red)]">{n}</p>
+              <p className="font-display text-5xl tracking-wider text-[var(--brand-accent)]">{n}</p>
               <h3 className="mt-2 text-lg font-semibold text-white">{t}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{d}</p>
             </div>
@@ -575,7 +575,7 @@ function ComparisonTable() {
               <tr className="border-b border-white/10 text-xs uppercase tracking-wider">
                 <th className="p-4 font-semibold text-muted-foreground">What You Get</th>
                 <th className="p-4 font-semibold text-muted-foreground">Standard Single-LLM Chatbot</th>
-                <th className="bg-[var(--netflix-red)]/10 p-4 font-semibold text-white">The Need AI (Debatable AI)</th>
+                <th className="bg-[var(--brand-accent)]/10 p-4 font-semibold text-white">The Need AI (Debatable AI)</th>
               </tr>
             </thead>
             <tbody>
@@ -583,7 +583,7 @@ function ComparisonTable() {
                 <tr key={a} className="border-b border-white/5 last:border-0">
                   <td className="p-4 font-medium text-white">{a}</td>
                   <td className="p-4 text-muted-foreground">{b}</td>
-                  <td className="bg-[var(--netflix-red)]/10 p-4 text-white">{c}</td>
+                  <td className="bg-[var(--brand-accent)]/10 p-4 text-white">{c}</td>
                 </tr>
               ))}
             </tbody>
@@ -610,8 +610,8 @@ function TurnBlock({
     <div id={`turn-${turn.id}`} className="space-y-6 scroll-mt-24">
       {/* User prompt bubble */}
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-tr-sm border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 px-5 py-3 text-white shadow-lg md:max-w-[70%]">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--netflix-red)]">
+        <div className="max-w-[85%] rounded-2xl rounded-tr-sm border border-[var(--brand-accent)]/40 bg-[var(--brand-accent)]/10 px-5 py-3 text-white shadow-lg md:max-w-[70%]">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--brand-accent)]">
             {turn.episodeNumber ? `Episode ${String(turn.episodeNumber).padStart(2, "0")}` : "New Episode"} · Your Prompt
           </p>
           <p className="mt-1 text-base leading-snug">{turn.prompt}</p>
@@ -625,7 +625,7 @@ function TurnBlock({
       )}
       <TelemetryBar phase={turn.phase} factSheet={turn.factSheet} />
       {turn.persistenceError && (
-        <p className="rounded-sm border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 px-4 py-2 text-xs text-muted-foreground">
+        <p className="rounded-sm border border-[var(--brand-accent)]/40 bg-[var(--brand-accent)]/10 px-4 py-2 text-xs text-muted-foreground">
           {turn.persistenceError}
         </p>
       )}
@@ -683,20 +683,20 @@ function JudgeBlock({
   onTranslate: (lang: (typeof LANGS)[number] | null) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-sm border-2 border-[var(--netflix-red)]/60 bg-gradient-to-br from-[#1a0506] to-[#0a0a0a] shadow-[0_0_40px_rgba(229,9,20,0.15)]">
+    <div className="overflow-hidden rounded-sm border-2 border-[var(--brand-accent)]/60 bg-gradient-to-br from-[#160c2e] to-[#07060d] shadow-[0_0_40px_rgba(139,92,246,0.15)]">
       <div className="flex items-center gap-3 border-b border-white/5 bg-black/40 px-5 py-3">
         <Crown className="h-6 w-6 text-[var(--judge)]" />
         <h3 className="font-display text-xl tracking-wider text-white md:text-2xl">
           SUPREME META-JUDGE
         </h3>
-        <span className="ml-2 rounded-full bg-[var(--netflix-red)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+        <span className="ml-2 rounded-full bg-[var(--brand-accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
           Verdict
         </span>
       </div>
       <div className="px-5 py-5 md:px-8 md:py-6">
         {judge.status === "running" && (
           <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[var(--netflix-red)]" />
+            <Loader2 className="h-7 w-7 animate-spin text-[var(--brand-accent)]" />
             <p className="font-display text-lg tracking-wider">
               The Judge is deliberating…
             </p>
@@ -704,8 +704,8 @@ function JudgeBlock({
           </div>
         )}
         {judge.status === "error" && (
-          <div className="rounded-md border border-[var(--netflix-red)]/40 bg-[var(--netflix-red)]/10 p-4 text-sm">
-            <p className="font-semibold text-[var(--netflix-red)]">
+          <div className="rounded-md border border-[var(--brand-accent)]/40 bg-[var(--brand-accent)]/10 p-4 text-sm">
+            <p className="font-semibold text-[var(--brand-accent)]">
               Meta-Judge signal lost
             </p>
             <p className="mt-1 text-muted-foreground">{judge.error}</p>
@@ -714,7 +714,7 @@ function JudgeBlock({
         {judge.status === "ok" && (
           <>
             {judge.translateError && (
-              <p role="alert" className="mb-2 text-xs text-[var(--netflix-red)]">{judge.translateError}</p>
+              <p role="alert" className="mb-2 text-xs text-[var(--brand-accent)]">{judge.translateError}</p>
             )}
             {judge.translating && (
               <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
@@ -722,7 +722,7 @@ function JudgeBlock({
               </div>
             )}
             {judge.translatedTo && !judge.translating && (
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--netflix-red)]">
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--brand-accent)]">
                 Showing verdict in: {judge.translatedTo}
               </p>
             )}
@@ -740,7 +740,7 @@ function JudgeBlock({
                   onClick={() => onTranslate(l)}
                   className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                     judge.translatedTo === l.label
-                      ? "border-[var(--netflix-red)] bg-[var(--netflix-red)]/15 text-white"
+                      ? "border-[var(--brand-accent)] bg-[var(--brand-accent)]/15 text-white"
                       : "border-white/10 bg-white/[0.03] text-muted-foreground hover:border-white/30 hover:text-white"
                   } disabled:opacity-50`}
                 >
@@ -791,7 +791,7 @@ function Composer({
                 key={ex}
                 disabled={busy}
                 onClick={() => onExample(ex)}
-                className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-muted-foreground transition hover:border-[var(--netflix-red)] hover:bg-[var(--netflix-red)]/10 hover:text-white disabled:opacity-50"
+                className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-muted-foreground transition hover:border-[var(--brand-accent)] hover:bg-[var(--brand-accent)]/10 hover:text-white disabled:opacity-50"
               >
                 {ex}
               </button>
@@ -815,12 +815,12 @@ function Composer({
                 ? "Agents are debating… you can queue your next thought."
                 : "Ask anything — we'll ground it in live telemetry."
             }
-            className="h-12 flex-1 rounded-sm border border-white/15 bg-black/70 px-4 text-sm text-white placeholder:text-muted-foreground focus:border-[var(--netflix-red)] focus:outline-none focus:ring-2 ring-netflix md:h-14 md:text-base md:px-5"
+            className="h-12 flex-1 rounded-sm border border-white/15 bg-black/70 px-4 text-sm text-white placeholder:text-muted-foreground focus:border-[var(--brand-accent)] focus:outline-none focus:ring-2 ring-brand md:h-14 md:text-base md:px-5"
           />
           <button
             type="submit"
             disabled={busy || !prompt.trim()}
-            className="bg-netflix bg-netflix-hover inline-flex h-12 items-center justify-center gap-2 rounded-sm px-4 text-sm font-bold uppercase tracking-wider text-white transition disabled:opacity-50 md:h-14 md:px-6 md:text-base"
+            className="bg-brand bg-brand-hover inline-flex h-12 items-center justify-center gap-2 rounded-sm px-4 text-sm font-bold uppercase tracking-wider text-white transition disabled:opacity-50 md:h-14 md:px-6 md:text-base"
           >
             {busy ? (
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -849,7 +849,7 @@ function SectionHeading({
 }) {
   return (
     <div className="mb-6">
-      <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">
+      <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--brand-accent)]">
         {kicker}
       </p>
       <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">
@@ -876,7 +876,7 @@ function TelemetryBar({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Radar
-            className={`h-5 w-5 text-[var(--netflix-red)] ${grounding ? "animate-spin" : ""}`}
+            className={`h-5 w-5 text-[var(--brand-accent)] ${grounding ? "animate-spin" : ""}`}
           />
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -900,7 +900,7 @@ function TelemetryBar({
                 target="_blank"
                 rel="noreferrer"
                 title={s.title}
-                className="truncate max-w-[140px] rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[11px] text-muted-foreground hover:border-[var(--netflix-red)] hover:text-white"
+                className="truncate max-w-[140px] rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[11px] text-muted-foreground hover:border-[var(--brand-accent)] hover:text-white"
               >
                 [{i + 1}] {new URL(s.url).hostname.replace(/^www\./, "")}
               </a>
@@ -944,7 +944,7 @@ function AgentCard({
 
   return (
     <div
-      className={`${glow} relative flex flex-col overflow-hidden rounded-sm border border-white/10 bg-[#141414] transition`}
+      className={`${glow} relative flex flex-col overflow-hidden rounded-sm border border-white/10 bg-[#12101c] transition`}
     >
       {/* Header */}
       <div
@@ -985,7 +985,7 @@ function AgentCard({
         {state.status === "ok" && (
           <>
             {state.translateError && (
-              <p role="alert" className="mb-2 text-xs text-[var(--netflix-red)]">{state.translateError}</p>
+              <p role="alert" className="mb-2 text-xs text-[var(--brand-accent)]">{state.translateError}</p>
             )}
             {state.translating && (
               <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
@@ -993,11 +993,11 @@ function AgentCard({
               </div>
             )}
             {state.translatedTo && !state.translating && (
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--netflix-red)]">
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--brand-accent)]">
                 Showing: {state.translatedTo}
               </p>
             )}
-            <article className="prose prose-invert max-w-none prose-sm prose-headings:font-display prose-headings:tracking-wider prose-p:text-foreground prose-strong:text-white prose-li:marker:text-[var(--netflix-red)]">
+            <article className="prose prose-invert max-w-none prose-sm prose-headings:font-display prose-headings:tracking-wider prose-p:text-foreground prose-strong:text-white prose-li:marker:text-[var(--brand-accent)]">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{state.text}</ReactMarkdown>
             </article>
           </>
@@ -1014,7 +1014,7 @@ function AgentCard({
               onClick={() => onTranslate(l)}
               className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                 state.translatedTo === l.label
-                  ? "border-[var(--netflix-red)] bg-[var(--netflix-red)]/15 text-white"
+                  ? "border-[var(--brand-accent)] bg-[var(--brand-accent)]/15 text-white"
                   : "border-white/10 bg-white/[0.03] text-muted-foreground hover:border-white/30 hover:text-white"
               } disabled:opacity-50`}
             >
@@ -1055,8 +1055,8 @@ function RunningState({ accent }: { accent: string }) {
 
 function FailureState({ message }: { message: string }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-[var(--netflix-red)]/30 bg-[var(--netflix-red)]/5 p-6 text-center">
-      <AlertTriangle className="h-7 w-7 text-[var(--netflix-red)]" />
+    <div className="flex h-full flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-[var(--brand-accent)]/30 bg-[var(--brand-accent)]/5 p-6 text-center">
+      <AlertTriangle className="h-7 w-7 text-[var(--brand-accent)]" />
       <div>
         <p className="font-display text-lg tracking-wider text-white">
           Agent unavailable
@@ -1076,10 +1076,10 @@ function FailureState({ message }: { message: string }) {
 
 function FounderSection() {
   return (
-    <section id="founder" className="relative border-t border-white/5 bg-[#0a0a0a] px-4 py-20 md:px-10">
+    <section id="founder" className="relative border-t border-white/5 bg-[#07060d] px-4 py-20 md:px-10">
       <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[auto_1fr]">
         <div className="relative mx-auto">
-          <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--netflix-red)] via-transparent to-transparent opacity-60 blur-2xl" />
+          <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--brand-accent)] via-transparent to-transparent opacity-60 blur-2xl" />
           <img
             src="https://github.com/Dakshu13.png?size=600"
             onError={(event) => {
@@ -1089,11 +1089,11 @@ function FounderSection() {
             alt="Dakshina Moorthy Ramesh"
             width={280}
             height={280}
-            className="relative h-64 w-64 rounded-full border-4 border-[var(--netflix-red)] object-cover shadow-2xl md:h-72 md:w-72"
+            className="relative h-64 w-64 rounded-full border-4 border-[var(--brand-accent)] object-cover shadow-2xl md:h-72 md:w-72"
           />
         </div>
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--netflix-red)]">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[var(--brand-accent)]">
             About the Builder
           </p>
           <h2 className="mt-2 font-display text-4xl tracking-wider text-white md:text-5xl">
@@ -1123,7 +1123,7 @@ function FounderSection() {
             href="https://www.linkedin.com/in/dakshina-moorthy-ramesh-22651221a"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-5 inline-flex items-center gap-2 rounded-sm border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:border-[var(--netflix-red)]"
+            className="mt-5 inline-flex items-center gap-2 rounded-sm border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:border-[var(--brand-accent)]"
           >
             Connect on LinkedIn ↗
           </a>
@@ -1134,7 +1134,7 @@ function FounderSection() {
               ["1.6M+", "flight & weather records modelled to predict delays"],
             ].map(([n, l]) => (
               <div key={n} className="rounded-sm border border-white/10 bg-white/[0.03] p-4">
-                <p className="font-display text-3xl tracking-wider text-[var(--netflix-red)]">{n}</p>
+                <p className="font-display text-3xl tracking-wider text-[var(--brand-accent)]">{n}</p>
                 <p className="mt-1 text-xs leading-snug text-muted-foreground">{l}</p>
               </div>
             ))}
@@ -1181,7 +1181,7 @@ function VisionSection() {
         />
         <div className="grid gap-8 md:grid-cols-2">
           <div className="rounded-sm border border-white/10 bg-white/[0.03] p-6">
-            <h3 className="font-display text-2xl tracking-wider text-[var(--netflix-red)]">
+            <h3 className="font-display text-2xl tracking-wider text-[var(--brand-accent)]">
               The Problem
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
@@ -1192,7 +1192,7 @@ function VisionSection() {
             </p>
           </div>
           <div className="rounded-sm border border-white/10 bg-white/[0.03] p-6">
-            <h3 className="font-display text-2xl tracking-wider text-[var(--netflix-red)]">
+            <h3 className="font-display text-2xl tracking-wider text-[var(--brand-accent)]">
               The Belief
             </h3>
             <p className="mt-3 text-muted-foreground leading-relaxed">
@@ -1203,10 +1203,10 @@ function VisionSection() {
             </p>
           </div>
         </div>
-        <div className="mt-8 rounded-sm border-l-4 border-[var(--netflix-red)] bg-white/[0.04] p-6">
+        <div className="mt-8 rounded-sm border-l-4 border-[var(--brand-accent)] bg-white/[0.04] p-6">
           <p className="font-display text-2xl tracking-wide text-white md:text-3xl">
             “theneed.ai isn't a chatbot. It's a courtroom where AI agents are asked to
-            <span className="text-[var(--netflix-red)]"> show </span>
+            <span className="text-[var(--brand-accent)]"> show </span>
             where their claims come from.”
           </p>
           <p className="mt-3 text-sm uppercase tracking-widest text-muted-foreground">
@@ -1222,7 +1222,7 @@ function Footer() {
   return (
     <footer className="border-t border-white/5 bg-black px-4 py-10 text-center text-xs text-muted-foreground">
       <p>
-        <Sparkles className="mr-1 inline h-3 w-3 text-[var(--netflix-red)]" />
+        <Sparkles className="mr-1 inline h-3 w-3 text-[var(--brand-accent)]" />
         theneed.ai — adversarial AI arena · powered by Claude + Tavily live search · © 2026
       </p>
     </footer>
