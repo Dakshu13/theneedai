@@ -14,4 +14,4 @@ export const AGENT_MODELS: Record<AgentId, ArenaModel> = {
 };
 
 export const JUDGE_MODEL = SONNET;
-export const TRANSLATION_MODEL = HAIKU;
+export const TRANSLATION_MODEL = SONNET;

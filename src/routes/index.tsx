@@ -70,6 +70,7 @@ type AgentState = {
   error?: string;
   translatedTo?: string | null;
   translating?: boolean;
+  translateError?: string | null;
   original?: string;
 };
 
@@ -80,6 +81,7 @@ type JudgeState = {
   error?: string;
   translatedTo?: string | null;
   translating?: boolean;
+  translateError?: string | null;
 };
 
 type Turn = {
@@ -289,14 +291,21 @@ function Arena() {
         apply({ ...target, text: target.original ?? target.text, translatedTo: null });
         return;
       }
-      apply({ ...target, translating: true });
+      apply({ ...target, translating: true, translateError: null });
       try {
         const { text } = await translate({
           data: { text: target.original ?? target.text, language: lang.key },
         });
-        apply({ ...target, text, translatedTo: lang.label, translating: false });
+        apply({
+          ...target,
+          text,
+          original: target.original ?? target.text,
+          translatedTo: lang.label,
+          translating: false,
+          translateError: null,
+        });
       } catch (e) {
-        apply({ ...target, translating: false });
+        apply({ ...target, translating: false, translateError: "Translation failed. Please try again." });
         console.error(e);
       }
     },
@@ -313,16 +322,18 @@ function Arena() {
         });
         return;
       }
-      updateTurn(turnId, { judge: { ...turn.judge, translating: true } });
+      updateTurn(turnId, { judge: { ...turn.judge, translating: true, translateError: null } });
       try {
         const { text } = await translate({
           data: { text: turn.judge.original, language: lang.key },
         });
         updateTurn(turnId, {
-          judge: { ...turn.judge, text, translatedTo: lang.label, translating: false },
+          judge: { ...turn.judge, text, translatedTo: lang.label, translating: false, translateError: null },
         });
       } catch (e) {
-        updateTurn(turnId, { judge: { ...turn.judge, translating: false } });
+        updateTurn(turnId, {
+          judge: { ...turn.judge, translating: false, translateError: "Translation failed. Please try again." },
+        });
         console.error(e);
       }
     },
@@ -659,6 +670,9 @@ function JudgeBlock({
         )}
         {judge.status === "ok" && (
           <>
+            {judge.translateError && (
+              <p role="alert" className="mb-2 text-xs text-[var(--netflix-red)]">{judge.translateError}</p>
+            )}
             {judge.translating && (
               <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating verdict…
@@ -927,6 +941,9 @@ function AgentCard({
         {state.status === "error" && <FailureState message={state.error ?? ""} />}
         {state.status === "ok" && (
           <>
+            {state.translateError && (
+              <p role="alert" className="mb-2 text-xs text-[var(--netflix-red)]">{state.translateError}</p>
+            )}
             {state.translating && (
               <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Translating…

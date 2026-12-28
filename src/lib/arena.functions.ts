@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { claudeText } from "./claude.server";
+import { looksLikeLanguage } from "./translation-check";
 import { AGENT_MODELS, JUDGE_MODEL, TRANSLATION_MODEL } from "./arena-models";
 import { aiFailureMessage } from "./ai-errors.server";
 import {
@@ -333,11 +334,12 @@ export const translateText = createServerFn({ method: "POST" })
     await requireModelCall();
     try {
       const text = await claudeText({
-        system: `Translate the following text directly into ${data.language}. Output ONLY the raw translation. Preserve markdown formatting, links, headings, lists, bold, source IDs, and quotations. No commentary, metadata, labels, or pleasantries.`,
+        system: `Translate the following text into ${data.language}, written in the usual script of ${data.language}. Do not use any other language. Output ONLY the raw translation. Preserve markdown formatting, links, headings, lists, bold, source IDs, and quotations. No commentary, metadata, labels, or pleasantries.`,
         user: data.text,
         model: TRANSLATION_MODEL,
-        maxTokens: 4000,
+        maxTokens: 8000,
       });
+      if (!looksLikeLanguage(text, data.language)) throw new Error("Translation came back in the wrong language.");
       return { text };
     } catch (error) {
       console.error(error);
