@@ -3,8 +3,20 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { claudeText } from "./claude.server";
 import { looksLikeLanguage } from "./translation-check";
-import { AGENT_MODELS, JUDGE_MODEL, TRANSLATION_MODEL, SUPPORT_MODEL, type ArenaModel } from "./arena-models";
-import { applySupport, claimsToCheck, supportJsonSchema, supportResultSchema, type SupportResult } from "./support";
+import {
+  AGENT_MODELS,
+  JUDGE_MODEL,
+  TRANSLATION_MODEL,
+  SUPPORT_MODEL,
+  type ArenaModel,
+} from "./arena-models";
+import {
+  applySupport,
+  claimsToCheck,
+  supportJsonSchema,
+  supportResultSchema,
+  type SupportResult,
+} from "./support";
 import { aiFailureMessage } from "./ai-errors.server";
 import {
   agentResponseJsonSchema,
@@ -124,7 +136,10 @@ export const listEpisodes = createServerFn({ method: "GET" }).handler(async () =
     episodes.push(...data.map(episodeFromRow));
     if (data.length < 100) break;
   }
-  return episodes;
+  // List only finished debates: all three agents answered and the judge gave a verdict.
+  return episodes.filter(
+    ({ agentResponses: r, verdict }) => r.critic && r.strategist && r.visionary && verdict,
+  );
 });
 
 /** Cache lookup performs no search or model call. */
@@ -152,7 +167,9 @@ export const groundQuery = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     if (!(await consumeDebateQuota())) {
-      throw new Error("Daily question limit reached. Please come back tomorrow — saved episodes stay available.");
+      throw new Error(
+        "Daily question limit reached. Please come back tomorrow — saved episodes stay available.",
+      );
     }
     const now = new Date();
     const year = now.getUTCFullYear();
@@ -185,17 +202,19 @@ function meter(model: ArenaModel) {
       receipt.calls += 1;
       receipt.inputTokens += usage.inputTokens;
       receipt.outputTokens += usage.outputTokens;
-      receipt.costUsd += (usage.inputTokens * model.inputPrice + usage.outputTokens * model.outputPrice) / 1_000_000;
+      receipt.costUsd +=
+        (usage.inputTokens * model.inputPrice + usage.outputTokens * model.outputPrice) / 1_000_000;
     },
   };
 }
 
 function agentInstruction(agent: AgentId, factSheet: FactSheet): string {
-  const persona = agent === "critic"
-    ? "The Brutal Critic: dismantle mainstream assumptions using only verified facts."
-    : agent === "strategist"
-      ? "The Lightweight Strategist: give a practical, data-backed roadmap or prediction."
-      : "The Contrarian Visionary: surface second-order effects and underdog scenarios; label speculation as scenario, never fact.";
+  const persona =
+    agent === "critic"
+      ? "The Brutal Critic: dismantle mainstream assumptions using only verified facts."
+      : agent === "strategist"
+        ? "The Lightweight Strategist: give a practical, data-backed roadmap or prediction."
+        : "The Contrarian Visionary: surface second-order effects and underdog scenarios; label speculation as scenario, never fact.";
   return `You are ${persona} Respond in English with compact JSON only.
 
 Rules:
@@ -214,11 +233,13 @@ ${JSON.stringify(factSheet)}`;
 /** Run one independent debater; callers use Promise.allSettled for failure isolation. */
 export const runAgent = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({
-      agent: z.enum(["critic", "strategist", "visionary"]),
-      prompt: z.string().min(1).max(2000),
-      factSheet: factSheetSchema,
-    }).parse(input),
+    z
+      .object({
+        agent: z.enum(["critic", "strategist", "visionary"]),
+        prompt: z.string().min(1).max(2000),
+        factSheet: factSheetSchema,
+      })
+      .parse(input),
   )
   .handler(async ({ data }) => {
     await requireModelCall();
@@ -233,22 +254,32 @@ export const runAgent = createServerFn({ method: "POST" })
         schema: agentResponseJsonSchema,
         maxTokens: 4000,
       });
-      const response = keepSupportedClaims(parseModelJson(text, agentResponseSchema), data.factSheet);
+      const response = keepSupportedClaims(
+        parseModelJson(text, agentResponseSchema),
+        data.factSheet,
+      );
       return { agent: data.agent, response, receipt: usage.receipt };
     } catch (error) {
       console.error(error);
-      throw new Error(aiFailureMessage(error, "This agent could not complete a validated answer. No automatic retry is running."));
+      throw new Error(
+        aiFailureMessage(
+          error,
+          "This agent could not complete a validated answer. No automatic retry is running.",
+        ),
+      );
     }
   });
 
 /** Arbitrate only surviving, validated debater answers. */
 export const metaJudge = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({
-      prompt: z.string().min(1).max(2000),
-      factSheet: factSheetSchema,
-      responses: agentResponsesSchema,
-    }).parse(input),
+    z
+      .object({
+        prompt: z.string().min(1).max(2000),
+        factSheet: factSheetSchema,
+        responses: agentResponsesSchema,
+      })
+      .parse(input),
   )
   .handler(async ({ data }) => {
     const survivors = Object.entries(data.responses).filter((entry) => entry[1] !== null);
@@ -281,7 +312,9 @@ ${JSON.stringify(data.factSheet)}`;
       return { verdict, receipt: usage.receipt };
     } catch (error) {
       console.error(error);
-      throw new Error(aiFailureMessage(error, "The judge did not return a complete validated verdict."));
+      throw new Error(
+        aiFailureMessage(error, "The judge did not return a complete validated verdict."),
+      );
     }
   });
 
@@ -313,25 +346,30 @@ export const checkSupport = createServerFn({ method: "POST" })
 /** Persist only schema-validated pipeline output; writes use the service role, never the browser. */
 export const saveEpisode = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({
-      prompt: z.string().min(1).max(2000),
-      factSheet: factSheetSchema,
-      responses: agentResponsesSchema.refine(
-        (responses) => Object.values(responses).every(Boolean),
-        "Only complete debates are saved",
-      ),
-      verdict: judgeVerdictSchema,
-    }).parse(input),
+    z
+      .object({
+        prompt: z.string().min(1).max(2000),
+        factSheet: factSheetSchema,
+        responses: agentResponsesSchema.refine(
+          (responses) => Object.values(responses).every(Boolean),
+          "Only complete debates are saved",
+        ),
+        verdict: judgeVerdictSchema,
+      })
+      .parse(input),
   )
   .handler(async ({ data }) => {
     const responses: AgentResponses = {
       receipt: data.responses.receipt,
       critic: data.responses.critic && keepSupportedClaims(data.responses.critic, data.factSheet),
-      strategist: data.responses.strategist && keepSupportedClaims(data.responses.strategist, data.factSheet),
-      visionary: data.responses.visionary && keepSupportedClaims(data.responses.visionary, data.factSheet),
+      strategist:
+        data.responses.strategist && keepSupportedClaims(data.responses.strategist, data.factSheet),
+      visionary:
+        data.responses.visionary && keepSupportedClaims(data.responses.visionary, data.factSheet),
     };
     if (data.verdict) {
-      if (!data.responses[data.verdict.winner]) throw new Error("The verdict names a failed agent.");
+      if (!data.responses[data.verdict.winner])
+        throw new Error("The verdict names a failed agent.");
       validateJudgeEvidence(data.verdict, data.factSheet);
     }
 
@@ -371,10 +409,12 @@ export const saveEpisode = createServerFn({ method: "POST" })
 /** Translate the rendered compact answer while preserving markdown and links. */
 export const translateText = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({
-      text: z.string().min(1).max(12000),
-      language: z.enum(["Tamil", "Irish Gaeilge", "German", "French", "Simplified Chinese"]),
-    }).parse(input),
+    z
+      .object({
+        text: z.string().min(1).max(12000),
+        language: z.enum(["Tamil", "Irish Gaeilge", "German", "French", "Simplified Chinese"]),
+      })
+      .parse(input),
   )
   .handler(async ({ data }) => {
     await requireModelCall();
@@ -385,7 +425,8 @@ export const translateText = createServerFn({ method: "POST" })
         model: TRANSLATION_MODEL,
         maxTokens: 8000,
       });
-      if (!looksLikeLanguage(text, data.language)) throw new Error("Translation came back in the wrong language.");
+      if (!looksLikeLanguage(text, data.language))
+        throw new Error("Translation came back in the wrong language.");
       return { text };
     } catch (error) {
       console.error(error);
