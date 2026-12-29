@@ -9,9 +9,14 @@ export function dailyLimit(): number {
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : DEFAULT_DAILY_LIMIT;
 }
 
-/** Hash the visitor so no raw IP is stored. */
-export function visitorHash(ip: string, userAgent: string): string {
-  return createHash("sha256").update(`theneed.ai|${ip}|${userAgent}`).digest("hex");
+/** Hash the visitor so no raw IP is stored. Keyed on IP only: browser labels are free to change. */
+export function visitorHash(ip: string): string {
+  return createHash("sha256").update(`theneed.ai|${ip}`).digest("hex");
+}
+
+/** Prefer the address set by the edge; X-Forwarded-For can be supplied by the caller. */
+function visitorIp(): string {
+  return getRequestHeader("cf-connecting-ip") ?? getRequestIP({ xForwardedFor: true }) ?? "unknown";
 }
 
 export function isOverLimit(usedInWindow: number, limit: number): boolean {
@@ -20,8 +25,7 @@ export function isOverLimit(usedInWindow: number, limit: number): boolean {
 
 /** Records one debate for this visitor, or returns false when the daily limit is reached. */
 export async function consumeDebateQuota(): Promise<boolean> {
-  const ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
-  const hash = visitorHash(ip, getRequestHeader("user-agent") ?? "");
+  const hash = visitorHash(visitorIp());
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const { count, error } = await supabaseAdmin
@@ -34,7 +38,9 @@ export async function consumeDebateQuota(): Promise<boolean> {
     return true; // fail open so a logging hiccup never blocks the demo
   }
   if (isOverLimit(count ?? 0, dailyLimit())) return false;
-  const { error: insertError } = await supabaseAdmin.from("usage_logs").insert({ client_hash: hash });
+  const { error: insertError } = await supabaseAdmin
+    .from("usage_logs")
+    .insert({ client_hash: hash });
   if (insertError) console.error(insertError);
   return true;
 }
@@ -49,12 +55,14 @@ export function withinCallLimits(visitorCalls: number, siteCalls: number): boole
 
 /** Records one model call. Fails closed: if usage cannot be checked, nothing is spent. */
 export async function consumeModelCall(): Promise<boolean> {
-  const ip = getRequestIP({ xForwardedFor: true }) ?? "unknown";
-  const hash = `call:${visitorHash(ip, getRequestHeader("user-agent") ?? "")}`;
+  const hash = `call:${visitorHash(visitorIp())}`;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const logs = () =>
-    supabaseAdmin.from("usage_logs").select("id", { count: "exact", head: true }).gte("created_at", since);
+    supabaseAdmin
+      .from("usage_logs")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since);
   const site = await logs().like("client_hash", "call:%");
   const visitor = await logs().eq("client_hash", hash);
   if (site.error || visitor.error) return false;

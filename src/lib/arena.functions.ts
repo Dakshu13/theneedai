@@ -116,6 +116,10 @@ async function tavilySearch(query: string): Promise<TelemetryResult[]> {
   return payload.results ?? [];
 }
 
+function isComplete({ agentResponses: r, verdict }: Episode): boolean {
+  return Boolean(r.critic && r.strategist && r.visionary && verdict);
+}
+
 /** Load every saved episode in pages, newest episode number first. */
 export const listEpisodes = createServerFn({ method: "GET" }).handler(async () => {
   const client = publicClient(
@@ -137,9 +141,7 @@ export const listEpisodes = createServerFn({ method: "GET" }).handler(async () =
     if (data.length < 100) break;
   }
   // List only finished debates: all three agents answered and the judge gave a verdict.
-  return episodes.filter(
-    ({ agentResponses: r, verdict }) => r.critic && r.strategist && r.visionary && verdict,
-  );
+  return episodes.filter(isComplete);
 });
 
 /** Cache lookup performs no search or model call. */
@@ -153,7 +155,8 @@ export const findCachedEpisode = createServerFn({ method: "POST" })
       process.env["SUPABASE_PUBLISHABLE_KEY"]!,
     );
     try {
-      return await findEpisode(client, normalizePrompt(data.prompt));
+      const episode = await findEpisode(client, normalizePrompt(data.prompt));
+      return episode && isComplete(episode) ? episode : null;
     } catch (error) {
       console.error(error);
       throw new Error("The saved-episode cache is unavailable right now.");
@@ -379,21 +382,21 @@ export const saveEpisode = createServerFn({ method: "POST" })
     );
     const normalizedPrompt = normalizePrompt(data.prompt);
     const cached = await findEpisode(client, normalizedPrompt);
-    if (cached) return cached;
+    if (cached && isComplete(cached)) return cached;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: inserted, error } = await supabaseAdmin
-      .from("episodes")
-      .insert({
-        normalized_prompt: normalizedPrompt,
-        prompt_display: data.prompt.trim(),
-        fact_sheet: toJson(data.factSheet),
-        agent_responses: toJson(responses),
-        meta_judge_verdict: data.verdict ? toJson(data.verdict) : null,
-        consensus_mode: "full_debate",
-      })
-      .select("*")
-      .single();
+    const row = {
+      normalized_prompt: normalizedPrompt,
+      prompt_display: data.prompt.trim(),
+      fact_sheet: toJson(data.factSheet),
+      agent_responses: toJson(responses),
+      meta_judge_verdict: data.verdict ? toJson(data.verdict) : null,
+      consensus_mode: "full_debate",
+    };
+    const episodes = supabaseAdmin.from("episodes");
+    // An unfinished earlier run of the same question is replaced, keeping its episode number.
+    const write = cached ? episodes.update(row).eq("id", cached.id) : episodes.insert(row);
+    const { data: inserted, error } = await write.select("*").single();
 
     if (error?.code === "23505") {
       const concurrent = await findEpisode(client, normalizedPrompt);

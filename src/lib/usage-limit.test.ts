@@ -7,9 +7,9 @@ describe("daily visitor limit", () => {
     expect(isOverLimit(20, 20)).toBe(true);
   });
   it("never stores the raw IP", () => {
-    const h = visitorHash("203.0.113.7", "ua");
+    const h = visitorHash("203.0.113.7");
     expect(h).not.toContain("203.0.113.7");
-    expect(h).toBe(visitorHash("203.0.113.7", "ua"));
+    expect(h).toBe(visitorHash("203.0.113.7"));
   });
 });
 
